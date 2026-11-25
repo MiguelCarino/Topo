@@ -56,7 +56,7 @@ Static files, no build step. `tests/run.sh` runs every suite in headless Chromiu
 
 ## Offline and desktop builds
 
-Topo also comes as desktop apps (Windows, macOS and Linux, on x64 and Arm) and as a plain offline zip, from [GitHub Releases](https://github.com/MiguelCarino/Topo/releases). The `Builds` workflow (`.github/workflows/builds.yml`) makes all of them into one **draft** release; nothing is public until the owner publishes it.
+Topo also comes as desktop apps (Windows, macOS and Linux, on x64 and Arm) and as a plain offline zip, from [GitHub Releases](https://github.com/MiguelCarino/Topo/releases). A `v*` tag pushed to Forgejo builds the zip, the x64 Linux app and both Mac apps on Carino's own machines into a Forgejo release (`.forgejo/workflows/release.yml`); nothing is public until the owner publishes it. Windows and Arm Linux are then built on GitHub (`.github/workflows/builds.yml`) into the same release.
 
 - **Zip:** unzip, open `index.html` in a desktop browser. It is the website's files byte for byte.
 - **Desktop apps** ([Tauri v2](https://v2.tauri.app/), the system webview): `.dmg` for macOS, `.msi` and `-setup.exe` for Windows, `.deb`, `.rpm` and `.AppImage` for Linux. They run the same files as the website; only the staged copy's CSP adds the app's IPC origins (`ipc:`, `http://ipc.localhost`).
@@ -65,7 +65,7 @@ Topo also comes as desktop apps (Windows, macOS and Linux, on x64 and Arm) and a
 - **Only the desktop app** checks devices, raises the alarm card (`desktop/alarm.html`, its own window), reads This computer, connects to a Topo server through its own Rust client, and can run the server itself. Monitoring offers the system tray and Open Topo at sign-in, so it goes on with the window closed. What was tested on which system, and what still needs a real desktop session or Windows and macOS, is listed in [docs/SCOPE.md](docs/SCOPE.md) section 7, "Open items".
 - The app opens on a short intro animation (`desktop/intro.html`), then the editor. Saved files go to the Downloads folder. On macOS, Print opens the report in the default browser, which prints it. Share links and label QR codes open the website; the app cannot take links yet.
 
-Building locally (Rust, Node and the Tauri system packages; on Linux `webkit2gtk-4.1` and `libsoup-3.0` with their `-devel` packages):
+Building locally (what each platform needs is under [Dependencies per platform](#dependencies-per-platform)):
 
     desktop/stage.sh desktop/dist --desktop
     cd desktop
@@ -73,6 +73,55 @@ Building locally (Rust, Node and the Tauri system packages; on Linux `webkit2gtk
     npx @tauri-apps/cli@2.12.4 build
 
 The icons are generated from `logo.svg` and never committed; `cargo check` needs them too, so stage and make the icons first. `desktop/stage.sh <dir>` alone makes the zip's folder. `node tests/stage-check.mjs` checks the stage script.
+
+### Dependencies per platform
+
+The website and the offline zip need only a current browser. The desktop app is Tauri 2 (Rust 1.90+, the Tauri CLI 2.12.4 through npx) with topo-server built in (Go 1.26+, `server/go.mod`); Node 22 runs the stage and version scripts.
+
+| | Build the desktop app | Run it |
+|---|---|---|
+| **Linux** | Rust, Go, Node 22, a C compiler and the WebKitGTK 4.1 development packages (below). x64 is built on Forgejo in Ubuntu 22.04; Arm natively on GitHub (`ubuntu-22.04-arm`), because an Arm AppImage cannot be cross-built | the `.deb` and `.rpm` pull in WebKitGTK; the AppImage needs FUSE, or `--appimage-extract-and-run` |
+| **macOS** | Apple's command line tools, Rust from rustup (Homebrew's `rust` has no Intel standard library), Go, Node 22. One Apple silicon Mac builds both the Apple silicon and the Intel app | nothing (the system WebKit) |
+| **Windows** | built natively on GitHub's `windows-latest`, not cross-built on Linux: Rust (MSVC), Microsoft's C++ Build Tools, Go, Node 22, Git Bash for the shell scripts; the Arm installer is cross-built on the x64 runner and needs LLVM's clang | nothing (WebView2 ships inside the installer) |
+
+The rest:
+
+- **topo-server on its own:** Go 1.26+ and make (`cd server && make build`; pure Go, so `make cross` builds every OS from one machine). As a container, podman (or Docker) and nothing else. Running the binary needs nothing.
+- **topo-monitor** (`desktop/monitor`): Rust 1.90+ and make; its Linux packages also need `rpm`, `cpio` and `binutils`. Built where it runs: x64 Linux on Forgejo, Arm Linux and Windows on GitHub.
+- **Tests:** Node 22 and Chromium (`chromium-browser` on PATH, or `CHROME=...`; see [tests/README.md](tests/README.md)); `tests/desktop-packages.sh` also needs `rpm`, `cpio` and `xmllint`.
+
+On Linux:
+
+```
+# Fedora (on an Atomic desktop, inside a toolbox)
+sudo dnf install gcc gcc-c++ make golang nodejs nodejs-npm webkit2gtk4.1-devel libsoup3-devel openssl-devel \
+  libxdo-devel libappindicator-gtk3-devel librsvg2-devel patchelf file rpm cpio libxml2 binutils chromium
+# Debian 12+ / Ubuntu 22.04+ (Go 1.26 from go.dev and Node 22 from nodejs.org if the distribution's are older)
+sudo apt install build-essential golang nodejs npm libwebkit2gtk-4.1-dev libsoup-3.0-dev libssl-dev libxdo-dev \
+  libayatana-appindicator3-dev librsvg2-dev patchelf file rpm cpio libxml2-utils binutils chromium
+curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+```
+
+On a Mac, with Homebrew only:
+
+```
+xcode-select --install                               # Apple's compiler and linker
+brew install rustup go node
+export PATH="$(brew --prefix rustup)/bin:$PATH"     # Homebrew's rustup is keg-only
+rustup default stable
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+```
+
+On Windows:
+
+```
+winget install --id Rustlang.Rustup -e
+winget install --id GoLang.Go -e
+winget install --id OpenJS.NodeJS.22 -e
+winget install --id Git.Git -e
+winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install --id LLVM.LLVM -e                     # only for the Arm build
+```
 
 ## Licensing
 
