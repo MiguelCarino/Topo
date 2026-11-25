@@ -1,34 +1,35 @@
-# Offline builds: the zip and the desktop apps, into one DRAFT release.
+# Builds (Windows and Arm Linux): the part of Topo's offline builds that
+# Carino's own machines cannot make.
 #
-# Run it from Actions > Builds > Run workflow (or push a v* tag). It never
-# publishes: the owner reads the draft, then publishes it, which makes the tag.
+# Since 2026-11-25 the offline zip, the x64 Linux app and topo-monitor, and
+# both Mac apps are built on Forgejo (.forgejo/workflows/release.yml) when a
+# v* tag is pushed there, into a Forgejo release the owner checks first; they
+# arrive on GitHub with that release when the tag is published from Forgejo.
+# This runs when that tag reaches GitHub and adds what is left to the same
+# release (made first by whichever gets there first: this job or Forgejo's
+# publish):
+#
+#   Windows x64 and Arm   the installers (NSIS, with the server tick box,
+#                         which is run here on the x64 one), and
+#                         topo-monitor's zips. A Windows exe is checked by
+#                         running it, which no machine at home can do.
+#   Linux Arm             the app (.deb, .rpm, .AppImage: an Arm AppImage
+#                         cannot be cross-built, and webkit2gtk's Arm
+#                         libraries are only native here) and topo-monitor
+#                         (a Linux binary is packed where it was built).
+#
+# Versions are year.month.patch (docs/SCOPE.md D463); see release.yml.
+# Run workflow rebuilds a tag that is already on GitHub, all of it or only
+# its x64 or only its Arm half. A re-run replaces the files it uploaded.
 # Builds are unsigned (no signing secrets exist); see desktop/release-notes.md.
-#
-# Versions are year.month.patch (docs/SCOPE.md D463): v26.11.0 is the first
-# release of November 2026, v26.11.1 the next one that month, a hotfix or
-# not. Two-digit year, no leading zeros, because an MSI allows 255.255.65535.
-# A tag v26.11.0 builds 26.11.0, and so does a dispatch given that tag (into
-# its draft, without pushing the tag). A dispatch with no tag builds the next
-# release of this month: one more than the highest published v<YY>.<M>.x, or
-# .0; run again, it reuses the same draft until that version is published.
-#
-# Platforms: a dispatch can build only the x64 or only the Arm apps; the rest
-# can be built elsewhere (an Arm Mac) and uploaded to the same draft with
-# `gh release upload v1.2.3 <files>`. A tag push builds them all.
-#
-# One release per tag: a re-run (all jobs or failed ones) reuses its own
-# draft and replaces the zip in it. A tag that already has a published
-# release builds nothing, so publishing a draft (which pushes its tag) does
-# not start a second build.
 name: Builds
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version tag to build into its draft (v26.11.0); empty builds the next release of this month'
-        required: false
-        default: ''
+        description: 'Version tag already on GitHub to build into its release (v26.11.0)'
+        required: true
       platforms:
         description: 'Desktop apps to build'
         type: choice
@@ -37,26 +38,24 @@ on:
   push:
     tags: ['v*']
 
+# The floor for every job. Only the release job below raises it.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: builds-${{ github.ref }}
+  group: builds-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Zip and draft release
+  version:
+    name: Version and platforms
     runs-on: ubuntu-24.04
     outputs:
-      release_id: ${{ steps.draft.outputs.id }}
       version: ${{ steps.version.outputs.version }}
-      skip: ${{ steps.existing.outputs.skip }}
+      tag: ${{ steps.version.outputs.tag }}
       matrix: ${{ steps.platforms.outputs.matrix }}
       monitor_matrix: ${{ steps.platforms.outputs.monitor_matrix }}
     steps:
-      - uses: actions/checkout@v7
-
       - name: Version
         id: version
         shell: bash
@@ -64,24 +63,14 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_TAG: ${{ inputs.tag }}
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if [ "$REF_TYPE" = tag ]; then
-            v="${REF_NAME#v}"
-          elif [ -n "$INPUT_TAG" ]; then
+          if [ -n "$INPUT_TAG" ]; then
             v="${INPUT_TAG#v}"
+          elif [ "$REF_TYPE" = tag ]; then
+            v="${REF_NAME#v}"
           else
-            # The next release of this month: published releases only, so a
-            # draft never counts and re-running fills the same draft.
-            yy="$(date -u +%y)"; mm="$(date -u +%-m)"
-            last="$(gh api "repos/$REPO/releases" --paginate \
-              -q '.[] | select(.draft | not) | .tag_name' \
-              | awk -F. -v y="v$yy" -v m="$mm" '$1 == y && $2 == m && $3 ~ /^[0-9]+$/ && NF == 3 { print $3 }' \
-              | sort -n | tail -1)"
-            v="$yy.$mm.$(( ${last:--1} + 1 ))"
-            echo "No tag: the next release of this month is $v."
+            echo "::error::no tag to build"; exit 1
           fi
           # Year (2 digits), month (1-12), patch; no leading zeros.
           if ! printf '%s' "$v" | grep -Eq '^[0-9]{2}\.([1-9]|1[0-2])\.(0|[1-9][0-9]{0,4})$'; then
@@ -105,9 +94,6 @@ jobs:
           # 22.04 for the lowest glibc the Linux builds then need; native Arm
           # Linux because an AppImage cannot be cross-built.
           all='[
-            {"name":"macos-arm64","arch":"arm64","os":"macos-latest","target":"aarch64-apple-darwin","args":"--target aarch64-apple-darwin"},
-            {"name":"macos-x64","arch":"x64","os":"macos-latest","target":"x86_64-apple-darwin","args":"--target x86_64-apple-darwin"},
-            {"name":"linux-x64","arch":"x64","os":"ubuntu-22.04","target":"","args":""},
             {"name":"linux-arm64","arch":"arm64","os":"ubuntu-22.04-arm","target":"","args":""},
             {"name":"windows-x64","arch":"x64","os":"windows-latest","target":"","args":""},
             {"name":"windows-arm64","arch":"arm64","os":"windows-latest","target":"aarch64-pc-windows-msvc","args":"--target aarch64-pc-windows-msvc"}
@@ -120,7 +106,6 @@ jobs:
           # Windows, whose Arm exe is cross-built on the x64 runner as the
           # app's is (so it is built and packed, never run).
           mon='[
-            {"name":"linux-x64","arch":"x64","pkg":"amd64","os":"ubuntu-22.04","target":"","args":"","run":true},
             {"name":"linux-arm64","arch":"arm64","pkg":"arm64","os":"ubuntu-22.04-arm","target":"","args":"","run":true},
             {"name":"windows-x64","arch":"x64","pkg":"x64","os":"windows-latest","target":"","args":"","run":true},
             {"name":"windows-arm64","arch":"arm64","pkg":"arm64","os":"windows-latest","target":"aarch64-pc-windows-msvc","args":"--target aarch64-pc-windows-msvc","run":false}
@@ -129,93 +114,14 @@ jobs:
           echo "Monitor: $(jq -r '[.[].name] | join(", ")' <<< "$mm")"
           echo "monitor_matrix=$mm" >> "$GITHUB_OUTPUT"
 
-      - name: Existing release for the tag
-        id: existing
-        uses: actions/github-script@v9
-        env:
-          TAG: ${{ steps.version.outputs.tag }}
-        with:
-          script: |
-            const { TAG } = process.env;
-            const all = await github.paginate(github.rest.repos.listReleases, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              per_page: 100,
-            });
-            const mine = all.filter((r) => r.tag_name === TAG);
-            const published = mine.find((r) => !r.draft);
-            if (published) {
-              core.notice(`${TAG} is already published (${published.html_url}); nothing to build.`);
-              core.setOutput('skip', 'true');
-              return;
-            }
-            core.setOutput('skip', 'false');
-            // The oldest draft for this tag, from an earlier attempt of this run.
-            const draft = mine.sort((a, b) => a.id - b.id)[0];
-            core.setOutput('draft_id', draft ? String(draft.id) : '');
-            if (draft) core.info(`Reusing draft ${draft.id} for ${TAG}.`);
-
-      - name: Check the stage script
-        if: steps.existing.outputs.skip != 'true'
-        run: node tests/stage-check.mjs
-
-      - name: Stage and zip
-        if: steps.existing.outputs.skip != 'true'
-        shell: bash
-        env:
-          V: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          ./desktop/stage.sh "desktop/out/Topo-$V"
-          cp desktop/zip-README.txt "desktop/out/Topo-$V/README.txt"
-          (cd desktop/out && zip -r -9 -X "Topo-$V-offline.zip" "Topo-$V")
-          ls -l desktop/out
-
-      - name: Draft release with the zip
-        id: draft
-        if: steps.existing.outputs.skip != 'true'
-        uses: actions/github-script@v9
-        env:
-          V: ${{ steps.version.outputs.version }}
-          TAG: ${{ steps.version.outputs.tag }}
-          DRAFT_ID: ${{ steps.existing.outputs.draft_id }}
-        with:
-          script: |
-            const fs = require('fs');
-            const { V, TAG, DRAFT_ID } = process.env;
-            const repo = { owner: context.repo.owner, repo: context.repo.repo };
-            const fields = {
-              target_commitish: context.sha,
-              name: 'Topo ' + TAG,
-              body: fs.readFileSync('desktop/release-notes.md', 'utf8'),
-              draft: true,
-            };
-            const { data } = DRAFT_ID
-              ? await github.rest.repos.updateRelease({ ...repo, release_id: Number(DRAFT_ID), tag_name: TAG, ...fields })
-              : await github.rest.repos.createRelease({ ...repo, tag_name: TAG, ...fields });
-            const name = `Topo-${V}-offline.zip`;
-            // A re-run replaces the zip it uploaded before.
-            const assets = await github.paginate(github.rest.repos.listReleaseAssets, { ...repo, release_id: data.id, per_page: 100 });
-            for (const a of assets.filter((x) => x.name === name)) {
-              await github.rest.repos.deleteReleaseAsset({ ...repo, asset_id: a.id });
-            }
-            await github.rest.repos.uploadReleaseAsset({
-              ...repo,
-              release_id: data.id,
-              name,
-              data: fs.readFileSync(`desktop/out/${name}`),
-              headers: { 'content-type': 'application/zip' },
-            });
-            core.setOutput('id', String(data.id));
-
   desktop:
     name: Desktop ${{ matrix.name }}
-    needs: release
-    if: needs.release.outputs.skip != 'true'
+    needs: version
+    if: needs.version.outputs.matrix != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.release.outputs.matrix) }}
+        include: ${{ fromJSON(needs.version.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       # Windows runners check out with core.autocrlf=true. .gitattributes
@@ -229,6 +135,8 @@ jobs:
           git config --global core.eol lf
 
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.tag }}
 
       - name: Linux packages
         if: runner.os == 'Linux'
@@ -258,7 +166,7 @@ jobs:
       - name: Stage, icons, version
         shell: bash
         env:
-          V: ${{ needs.release.outputs.version }}
+          V: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
           npm install -g @tauri-apps/cli@2.12.4
@@ -283,18 +191,14 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: ./desktop/sidecar.sh "$TARGET"
 
-      - uses: tauri-apps/tauri-action@v1
+      # The Tauri CLI itself (tauri-action used to run it and upload what it
+      # made; the release job below uploads now). Its file names are Tauri's.
+      - name: Build
+        working-directory: desktop
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          projectPath: desktop
-          tauriScript: tauri
-          releaseId: ${{ needs.release.outputs.release_id }}
-          # v1 sets the release's draft flag to this on every upload, and its
-          # default (false) published v0.0.1: the owner publishes, never a build.
-          releaseDraft: true
-          args: ${{ matrix.args }}
-          retryAttempts: 1
+          ARGS: ${{ matrix.args }}
+        run: tauri build $ARGS
 
       # "Use this PC as the server" (D125): the one package carries the unit,
       # the sysusers file and the polkit action, and enables nothing.
@@ -317,20 +221,44 @@ jobs:
           $setup = Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
           pwsh -File tests/desktop-installer-windows.ps1 -Setup $setup.FullName
 
+      # What tauri-action uploaded: Windows' -setup.exe; Linux's .deb, .rpm and
+      # .AppImage. One of each, or the leg lost something.
+      - name: Collect this leg's files
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          b=desktop/src-tauri/target/${TARGET:+$TARGET/}release/bundle
+          if [ "$RUNNER_OS" = Windows ]; then globs="nsis/*-setup.exe"; else globs="deb/*.deb rpm/*.rpm appimage/*.AppImage"; fi
+          mkdir -p out
+          missing=0
+          for g in $globs; do
+            n=$(ls $b/$g 2>/dev/null | wc -l)
+            if [ "$n" = 1 ]; then cp $b/$g out/; echo "ok       $(ls $b/$g)"; else echo "MISSING  $g ($n found)"; missing=1; fi
+          done
+          ls -l out
+          exit $missing
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: topo-desktop-${{ matrix.name }}
+          if-no-files-found: error
+          path: out/*
+
   # topo-monitor (desktop/monitor, docs/SCOPE.md D461, D462): the site
-  # monitor with no screen, into the same draft. For Linux a tar.gz, an rpm
-  # and a deb; for Windows a zip. It has no window system, so it needs none
-  # of the desktop job's packages. A Linux binary is built on its own
-  # architecture (it is packed where it was built) and on 22.04, for the
-  # lowest glibc. A dispatch's x64 or Arm half builds only that half.
+  # monitor with no screen. For Arm Linux a tar.gz, an rpm and a deb; for
+  # Windows a zip. It has no window system, so it needs none of the desktop
+  # job's packages. A Linux binary is built on its own architecture (it is
+  # packed where it was built) and on 22.04, for the lowest glibc.
   monitor:
     name: Monitor ${{ matrix.name }}
-    needs: release
-    if: needs.release.outputs.skip != 'true'
+    needs: version
+    if: needs.version.outputs.monitor_matrix != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.release.outputs.monitor_matrix) }}
+        include: ${{ fromJSON(needs.version.outputs.monitor_matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out with LF line endings
@@ -341,6 +269,8 @@ jobs:
           git config --global core.eol lf
 
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.tag }}
 
       # ring builds its Arm assembly on Windows with clang, as for the app.
       - name: clang for ring on Windows Arm
@@ -376,7 +306,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: desktop/monitor
         env:
-          V: ${{ needs.release.outputs.version }}
+          V: ${{ needs.version.outputs.version }}
           ARCH: ${{ matrix.pkg }}
         run: make packages-test VERSION="$V" ARCH="$ARCH" CARGOFLAGS=-j4
 
@@ -396,7 +326,7 @@ jobs:
         working-directory: desktop/monitor
         shell: bash
         env:
-          TOPO_MONITOR_VERSION: ${{ needs.release.outputs.version }}
+          TOPO_MONITOR_VERSION: ${{ needs.version.outputs.version }}
           ARGS: ${{ matrix.args }}
         run: cargo build --release -j4 $ARGS
 
@@ -405,40 +335,74 @@ jobs:
         working-directory: desktop/monitor
         shell: pwsh
         env:
-          V: ${{ needs.release.outputs.version }}
+          V: ${{ needs.version.outputs.version }}
           ARCH: ${{ matrix.pkg }}
           TARGET: ${{ matrix.target }}
         run: |
           $exe = if ($env:TARGET) { "target/$($env:TARGET)/release/topo-monitor.exe" } else { "target/release/topo-monitor.exe" }
           ./packaging/build-windows.ps1 -Version $env:V -Arch $env:ARCH -Exe $exe
 
-      # Into the draft the first job made; a re-run replaces what it uploaded.
-      - name: Upload to the draft release
-        uses: actions/github-script@v9
-        env:
-          RELEASE_ID: ${{ needs.release.outputs.release_id }}
-          WANT: ${{ runner.os == 'Windows' && '1' || '3' }}
+      # Three packages from Linux, one zip from Windows, or the leg lost something.
+      - name: Collect this leg's files
+        shell: bash
+        run: |
+          set -euo pipefail
+          want=3; [ "$RUNNER_OS" = Windows ] && want=1
+          mkdir -p out
+          for f in $(ls desktop/monitor/dist | grep -E '^topo-monitor[-_].*\.(tar\.gz|rpm|deb|zip)$' || true); do
+            cp "desktop/monitor/dist/$f" out/
+          done
+          ls -l out
+          n=$(ls out | wc -l)
+          [ "$n" = "$want" ] || { echo "::error::expected $want package(s) in desktop/monitor/dist, found $n"; exit 1; }
+
+      - uses: actions/upload-artifact@v7
         with:
-          script: |
-            const fs = require('fs');
-            const path = require('path');
-            const repo = { owner: context.repo.owner, repo: context.repo.repo };
-            const release_id = Number(process.env.RELEASE_ID);
-            const want = Number(process.env.WANT);
-            const dir = 'desktop/monitor/dist';
-            const files = fs.readdirSync(dir).filter((f) => /^topo-monitor[-_].*\.(tar\.gz|rpm|deb|zip)$/.test(f));
-            if (files.length !== want) { core.setFailed(`expected ${want} package(s) in ${dir}, found: ${files.join(', ') || 'none'}`); return; }
-            const assets = await github.paginate(github.rest.repos.listReleaseAssets, { ...repo, release_id, per_page: 100 });
-            for (const name of files) {
-              for (const a of assets.filter((x) => x.name === name)) {
-                await github.rest.repos.deleteReleaseAsset({ ...repo, asset_id: a.id });
-              }
-              await github.rest.repos.uploadReleaseAsset({
-                ...repo,
-                release_id,
-                name,
-                data: fs.readFileSync(path.join(dir, name)),
-                headers: { 'content-type': 'application/octet-stream' },
-              });
-              core.info(`uploaded ${name}`);
-            }
+          name: topo-monitor-${{ matrix.name }}
+          if-no-files-found: error
+          path: out/*
+
+  # Into the tag's GitHub release, made by Forgejo's publish or, if this gets
+  # there first, here. Runs when some legs failed too, so what was built is
+  # not held back; re-running the failed legs re-runs this and replaces
+  # nothing but their files.
+  release:
+    name: Add to the release
+    needs: [version, desktop, monitor]
+    if: ${{ !cancelled() && needs.version.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The only write grant in the file.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+          sparse-checkout: desktop/release-notes.md
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true      # safe: every file name carries its architecture
+
+      - name: Upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          ls -l dist
+          # Idempotent: the release is usually there already (Forgejo's publish
+          # copies it with the Linux x64 and Mac files); a same-named file is replaced.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$TAG" \
+              --notes-file desktop/release-notes.md \
+              --latest
+          fi

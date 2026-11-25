@@ -1,42 +1,43 @@
-# Tests: every pull request, and every push to main.
+# Forgejo CI (moved from .github/workflows/tests.yml, 2026-11-25): on the Beelink's runner, for every branch
+# pushed to Forgejo, so a branch is checked before it is merged into main. The job image (node:22-bookworm)
+# has Node and python3; Go is fetched from go.dev at server/go.mod's version.
 #
-# main is production: GitHub Pages publishes it to topo.carino.systems as soon
-# as it moves, and every release is tagged from it. So a change goes on its
-# own branch, a pull request runs these checks, and it is merged only when
-# they pass (docs/SCOPE.md D463).
-#
+# GitHub Pages is untouched: it publishes main from the branch itself (CNAME), with no workflow, and main
+# only reaches GitHub through the publish button (.forgejo/workflows/publish.yml).
+name: CI
+
 #   web     the stage check, then every suite in tests/suites (tests/run.sh)
 #           in Playwright's headless Chromium, which keeps the old headless
 #           mode run.sh needs (--dump-dom with --virtual-time-budget); the
 #           @realtime and @touch suites run on Playwright itself.
 #   server  the Go server's own tests, with the app's files staged into it
 #           the way desktop/sidecar.sh does before a build.
-name: Tests
 
 on:
-  pull_request:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   web:
     name: Web suites
-    runs-on: ubuntu-24.04
+    runs-on: docker
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
       - name: Stage check
         run: node tests/stage-check.mjs
 
+      # The job runs as root, so --with-deps installs Chromium's libraries with apt directly (no sudo).
       - name: Playwright and its Chromium
         working-directory: tests
         run: |
@@ -53,15 +54,23 @@ jobs:
 
   server:
     name: Server
-    runs-on: ubuntu-24.04
+    runs-on: docker
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
+      # In place of actions/setup-go: the official tarball for server/go.mod's `go` line, for this job only.
+      - name: Go (server/go.mod's version)
+        shell: bash
+        run: |
+          set -euo pipefail
+          gov=$(sed -n 's/^go \([0-9][0-9.]*\)$/\1/p' server/go.mod)
+          [ -n "$gov" ] || { echo "::error::no go line in server/go.mod"; exit 1; }
+          dir="$RUNNER_TEMP/go-$gov"
+          mkdir -p "$dir"
+          curl -sSfL "https://go.dev/dl/go$gov.linux-amd64.tar.gz" | tar -xz -C "$dir"
+          echo "$dir/go/bin" >> "$GITHUB_PATH"
+          "$dir/go/bin/go" version
 
       - name: Go tests
         shell: bash

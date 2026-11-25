@@ -1,0 +1,436 @@
+name: release
+
+# Topo's offline builds, made on Carino's own machines when a v* tag is pushed to Forgejo (moved from
+# .github/workflows/builds.yml, 2026-11-25), each job attaching its files to the Forgejo release of that tag
+# (ci/release-upload). Nothing goes to GitHub from here: read the Forgejo release, then press publish
+# with the tag (.forgejo/workflows/publish.yml). That release replaces the GitHub draft: it is where the
+# owner checks the files before anything is public. The rest is still built on GitHub
+# (.github/workflows/builds.yml), from that published tag, into the same GitHub release.
+#
+#   release       the Beelink (docker): the version, the offline zip, and the release itself, with
+#                 desktop/release-notes.md as its text.
+#   linux-x64     the Beelink, in ubuntu:22.04 (the lowest glibc, as on GitHub): the app's .deb, .rpm
+#                 and .AppImage, then tests/desktop-packages.sh on them.
+#   monitor-x64   the Beelink, in ubuntu:22.04: topo-monitor's tests, its .tar.gz, .rpm and .deb.
+#   macos         the Mac's runner (git/mac-runner in carino/beelink): the app for Apple silicon and,
+#                 cross-built on the same Mac, for Intel: .dmg and .app.tar.gz each. While the Mac sleeps
+#                 this job waits for it; the Linux files are attached already.
+#   GitHub        Windows (x64 and Arm installers, topo-monitor's zips) and Arm Linux (the app, which needs
+#                 its native libraries, and topo-monitor, packed where it was built). The Windows installer
+#                 is also run there (its server service), which no machine here can do.
+#
+# Versions are year.month.patch (docs/SCOPE.md D463): v26.11.0 is the first
+# release of November 2026, v26.11.1 the next one that month, a hotfix or
+# not. Two-digit year, no leading zeros, because an MSI allows 255.255.65535.
+# A tag v26.11.0 builds 26.11.0.
+#
+# Run workflow rebuilds an existing tag's release, from that tag: all of it,
+# or only its x64 or only its Arm half. It never makes a tag (a release for a
+# tag Forgejo does not have would make one, on main, and publish it): with no
+# tag given it says which tag would be next this month, to be pushed first.
+#
+# Builds are unsigned (no signing secrets exist; the Mac app is signed ad hoc
+# by tauri.conf.json); see desktop/release-notes.md. A re-run replaces the
+# files it attached before (same name).
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing version tag to rebuild into its release (v26.11.0)'
+        required: false
+        default: ''
+      platforms:
+        description: 'Desktop apps to build'
+        type: choice
+        options: [all, x64, arm64]
+        default: all
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Version, zip and release
+    runs-on: docker
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      # Every job builds the tag itself, also from Run workflow (which would otherwise check out a branch).
+      # The full history only here: the tags are what says which release is next.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Version
+        id: version
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = tag ] && [ -z "$INPUT_TAG" ]; then
+            v="${REF_NAME#v}"
+          elif [ -n "$INPUT_TAG" ]; then
+            v="${INPUT_TAG#v}"
+          else
+            # The next release of this month: one more than the highest v<YY>.<M>.x tag, or .0.
+            yy="$(date -u +%y)"; mm="$(date -u +%-m)"
+            last="$(git tag -l "v$yy.$mm.*" \
+              | awk -F. -v y="v$yy" -v m="$mm" '$1 == y && $2 == m && $3 ~ /^[0-9]+$/ && NF == 3 { print $3 }' \
+              | sort -n | tail -1)"
+            echo "::error::no tag given. The next release of this month is v$yy.$mm.$(( ${last:--1} + 1 )): tag the commit and push the tag, which builds it"
+            exit 1
+          fi
+          # Year (2 digits), month (1-12), patch; no leading zeros.
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]{2}\.([1-9]|1[0-2])\.(0|[1-9][0-9]{0,4})$'; then
+            echo "::error::version '$v' is not year.month.patch (26.11.0)"; exit 1
+          fi
+          IFS=. read -r year month patch <<< "$v"
+          if [ "$patch" -gt 65535 ]; then
+            echo "::error::version '$v' does not fit an MSI (patch up to 65535)"; exit 1
+          fi
+          git rev-parse -q --verify "refs/tags/v$v" >/dev/null \
+            || { echo "::error::Forgejo has no tag v$v: push it first"; exit 1; }
+          echo "Building $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+
+      - name: Check the stage script
+        run: node tests/stage-check.mjs
+
+      - name: Stage and zip
+        shell: bash
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          command -v zip >/dev/null || { apt-get update -qq && apt-get install -y -qq zip >/dev/null; }
+          ./desktop/stage.sh "desktop/out/Topo-$V"
+          cp desktop/zip-README.txt "desktop/out/Topo-$V/README.txt"
+          (cd desktop/out && zip -r -9 -X "Topo-$V-offline.zip" "Topo-$V")
+          ls -l desktop/out
+
+      # The release's text, used by whichever upload makes the release (this one: the others wait for it).
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: |
+          { echo 'text<<__NOTES__'; cat desktop/release-notes.md; echo '__NOTES__'; } >> "$GITHUB_OUTPUT"
+
+      - uses: https://git.carino.systems/ci/release-upload@v1
+        with:
+          tag: ${{ steps.version.outputs.tag }}
+          name: Topo ${{ steps.version.outputs.tag }}
+          notes: ${{ steps.notes.outputs.text }}
+          files: |
+            desktop/out/Topo-${{ steps.version.outputs.version }}-offline.zip
+
+  # The x64 Linux app. ubuntu:22.04 for the lowest glibc the packages then need, as GitHub's ubuntu-22.04
+  # did; that image has no Node, so the first step brings Node 22 (the checkout, the Tauri CLI and the
+  # build scripts run on it) along with the build's packages.
+  linux-x64:
+    name: Desktop linux-x64
+    needs: release
+    if: github.event.inputs.platforms != 'arm64'
+    runs-on: docker
+    container:
+      image: ubuntu:22.04
+    timeout-minutes: 90
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      # linuxdeploy (the AppImage bundler) is an AppImage itself, and the job has no FUSE.
+      APPIMAGE_EXTRACT_AND_RUN: '1'
+    steps:
+      - name: Linux packages and Node
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            ca-certificates curl git xz-utils python3 xdg-utils \
+            build-essential file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
+            rpm cpio libxml2-utils >/dev/null
+          cd /tmp
+          line=$(curl -sSfL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep -E ' node-v22\.[0-9.]+-linux-x64\.tar\.xz$')
+          curl -sSfLO "https://nodejs.org/dist/latest-v22.x/${line##* }"
+          echo "$line" | sha256sum -c -
+          tar -xJf "${line##* }" -C /usr/local --strip-components=1
+          node --version
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustc" --version
+
+      - name: Stage, icons, version
+        shell: bash
+        env:
+          V: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          npm install -g @tauri-apps/cli@2.12.4
+          ./desktop/stage.sh desktop/dist --desktop
+          (cd desktop && tauri icon ../logo.svg -o src-tauri/icons)
+          # The Mac's Dock icon: the same mark on the map's blueprint blue
+          # (desktop/icon-macos.svg); Windows and Linux keep the bare mark.
+          (cd desktop && tauri icon icon-macos.svg -o "$RUNNER_TEMP/mac-icons" && cp "$RUNNER_TEMP/mac-icons/icon.icns" src-tauri/icons/icon.icns)
+          node desktop/set-version.mjs "$V"
+
+      # "This PC as the server" (D113): tauri.conf.json bundles topo-server
+      # (bundle.externalBin), and tauri-build refuses to compile until the
+      # file for the target exists, so it is built first, for the same target.
+      # Go: the official tarball for server/go.mod's version (in place of actions/setup-go).
+      - name: Go and the built-in server
+        shell: bash
+        run: |
+          set -euo pipefail
+          gov=$(sed -n 's/^go \([0-9][0-9.]*\)$/\1/p' server/go.mod)
+          dir="$RUNNER_TEMP/go-$gov"
+          mkdir -p "$dir"
+          curl -sSfL "https://go.dev/dl/go$gov.linux-amd64.tar.gz" | tar -xz -C "$dir"
+          export PATH="$dir/go/bin:$PATH"
+          go version
+          git config --global --add safe.directory "$PWD"
+          ./desktop/sidecar.sh
+
+      - name: Build
+        working-directory: desktop
+        run: tauri build
+
+      # "Use this PC as the server" (D125): the one package carries the unit,
+      # the sysusers file and the polkit action, and enables nothing.
+      - name: Check the Linux packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          b=desktop/src-tauri/target/release/bundle
+          tests/desktop-packages.sh "$(ls $b/rpm/*.rpm | head -1)" "$(ls $b/deb/*.deb | head -1)"
+
+      - name: Verify everything was built
+        shell: bash
+        run: |
+          set -euo pipefail
+          b=desktop/src-tauri/target/release/bundle
+          missing=0
+          for g in "deb/*.deb" "rpm/*.rpm" "appimage/*.AppImage"; do
+            n=$(ls $b/$g 2>/dev/null | wc -l)
+            if [ "$n" = 1 ]; then echo "ok       $(ls $b/$g)"; else echo "MISSING  $g ($n found)"; missing=1; fi
+          done
+          exit $missing
+
+      - uses: https://git.carino.systems/ci/release-upload@v1
+        with:
+          tag: ${{ needs.release.outputs.tag }}
+          files: |
+            desktop/src-tauri/target/release/bundle/deb/*.deb
+            desktop/src-tauri/target/release/bundle/rpm/*.rpm
+            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+
+  # topo-monitor (desktop/monitor, docs/SCOPE.md D461, D462): the site
+  # monitor with no screen. For Linux a tar.gz, an rpm and a deb. It has no
+  # window system, so it needs none of the desktop job's packages. A Linux
+  # binary is packed where it was built, so only x64 here; Arm is GitHub's.
+  monitor-x64:
+    name: Monitor linux-x64
+    needs: release
+    if: github.event.inputs.platforms != 'arm64'
+    runs-on: docker
+    container:
+      image: ubuntu:22.04
+    timeout-minutes: 45
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Packaging tools and Node
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            ca-certificates curl git xz-utils python3 build-essential rpm cpio binutils >/dev/null
+          cd /tmp
+          line=$(curl -sSfL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep -E ' node-v22\.[0-9.]+-linux-x64\.tar\.xz$')
+          curl -sSfLO "https://nodejs.org/dist/latest-v22.x/${line##* }"
+          echo "$line" | sha256sum -c -
+          tar -xJf "${line##* }" -C /usr/local --strip-components=1
+          node --version
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustc" --version
+
+      # The crates are fetched here (the Makefile's own flags build offline).
+      - name: Tests
+        working-directory: desktop/monitor
+        run: make test CARGOFLAGS=-j4
+
+      - name: Packages, built and checked
+        working-directory: desktop/monitor
+        env:
+          V: ${{ needs.release.outputs.version }}
+        run: make packages-test VERSION="$V" ARCH=amd64 CARGOFLAGS=-j4
+
+      - name: Verify the three packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -l desktop/monitor/dist
+          n=$(ls desktop/monitor/dist | grep -cE '^topo-monitor[-_].*\.(tar\.gz|rpm|deb)$' || true)
+          [ "$n" = 3 ] || { echo "::error::expected 3 packages in desktop/monitor/dist, found $n"; exit 1; }
+
+      - uses: https://git.carino.systems/ci/release-upload@v1
+        with:
+          tag: ${{ needs.release.outputs.tag }}
+          files: |
+            desktop/monitor/dist/topo-monitor*.tar.gz
+            desktop/monitor/dist/topo-monitor*.rpm
+            desktop/monitor/dist/topo-monitor*.deb
+
+  # Both Mac apps on the one Apple silicon Mac, Intel cross-built (rust target x86_64-apple-darwin), as
+  # GitHub's macos-latest (also Apple silicon) did. Run workflow's x64 or Arm half builds only that Mac.
+  #
+  # Nothing is installed system-wide and Homebrew is not touched: rustup (whose Rust has the Intel standard
+  # library, Homebrew's has none) and Go live in ~/Library/Caches/carino-ci, made on the first run and
+  # reused; the Tauri CLI goes into the job's temp folder.
+  macos:
+    name: Desktop macOS
+    needs: release
+    runs-on: macos
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Targets
+        id: targets
+        shell: bash
+        env:
+          PLATFORMS: ${{ github.event.inputs.platforms || 'all' }}
+        run: |
+          set -euo pipefail
+          case "$PLATFORMS" in
+            all) t="aarch64-apple-darwin x86_64-apple-darwin" ;;
+            arm64) t="aarch64-apple-darwin" ;;
+            x64) t="x86_64-apple-darwin" ;;
+            *) echo "::error::platforms '$PLATFORMS' is not all, x64 or arm64"; exit 1 ;;
+          esac
+          echo "Building: $t"
+          echo "list=$t" >> "$GITHUB_OUTPUT"
+
+      - name: Rust and Go (in ~/Library/Caches/carino-ci)
+        shell: bash
+        env:
+          TARGETS: ${{ steps.targets.outputs.list }}
+        run: |
+          set -euo pipefail
+          tools="$HOME/Library/Caches/carino-ci"
+          export CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup"
+          if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
+            curl -sSf https://sh.rustup.rs | sh -s -- -y -q --no-modify-path --profile minimal --default-toolchain stable
+          fi
+          export PATH="$CARGO_HOME/bin:$PATH"
+          rustup -q toolchain install stable --profile minimal
+          rustup -q target add --toolchain stable $TARGETS
+          gov=$(sed -n 's/^go \([0-9][0-9.]*\)$/\1/p' server/go.mod)
+          godir="$tools/go-$gov"
+          if [ ! -x "$godir/go/bin/go" ]; then
+            rm -rf "$godir" && mkdir -p "$godir"
+            curl -sSfL "https://go.dev/dl/go$gov.darwin-arm64.tar.gz" | tar -xz -C "$godir"
+          fi
+          { echo "CARGO_HOME=$CARGO_HOME"; echo "RUSTUP_HOME=$RUSTUP_HOME"; echo "RUSTUP_TOOLCHAIN=stable"; } >> "$GITHUB_ENV"
+          echo "$godir/go/bin" >> "$GITHUB_PATH"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+          rustc --version; "$godir/go/bin/go" version
+
+      - name: Stage, icons, version
+        shell: bash
+        env:
+          V: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tauri-cli" @tauri-apps/cli@2.12.4
+          export PATH="$RUNNER_TEMP/tauri-cli/node_modules/.bin:$PATH"
+          echo "$RUNNER_TEMP/tauri-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          ./desktop/stage.sh desktop/dist --desktop
+          (cd desktop && tauri icon ../logo.svg -o src-tauri/icons)
+          # The Mac's Dock icon: the same mark on the map's blueprint blue
+          # (desktop/icon-macos.svg); Windows and Linux keep the bare mark.
+          (cd desktop && tauri icon icon-macos.svg -o "$RUNNER_TEMP/mac-icons" && cp "$RUNNER_TEMP/mac-icons/icon.icns" src-tauri/icons/icon.icns)
+          node desktop/set-version.mjs "$V"
+
+      # Per target: the built-in server for that target first (tauri-build refuses without it), then the app.
+      # The files are named as tauri-action named them on GitHub: Tauri's own dmg name, and the .app as
+      # Topo_<aarch64|x64>.app.tar.gz. CI=true: Tauri's dmg script then skips its Finder window layout,
+      # which needs a logged-in Finder.
+      - name: Build
+        shell: bash
+        env:
+          TARGETS: ${{ steps.targets.outputs.list }}
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for t in $TARGETS; do
+            case "$t" in aarch64-*) a=aarch64 ;; x86_64-*) a=x64 ;; esac
+            echo "=== $t"
+            ./desktop/sidecar.sh "$t"
+            (cd desktop && tauri build --target "$t")
+            b="desktop/src-tauri/target/$t/release/bundle"
+            cp "$b"/dmg/*.dmg out/
+            COPYFILE_DISABLE=1 tar -czf "out/Topo_$a.app.tar.gz" -C "$b/macos" Topo.app
+          done
+          ls -l out
+
+      # Every binary in each app (the app and its built-in server) must be for that app's architecture: a
+      # sidecar built for the wrong one would still bundle.
+      - name: Verify everything was built, for the right architecture
+        shell: bash
+        env:
+          TARGETS: ${{ steps.targets.outputs.list }}
+          V: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          bad=0
+          for t in $TARGETS; do
+            case "$t" in aarch64-*) a=aarch64 want=arm64 ;; x86_64-*) a=x64 want=x86_64 ;; esac
+            for f in "Topo_${V}_$a.dmg" "Topo_$a.app.tar.gz"; do
+              if [ -f "out/$f" ]; then echo "ok       $f"; else echo "MISSING  $f"; bad=1; fi
+            done
+            for bin in desktop/src-tauri/target/$t/release/bundle/macos/Topo.app/Contents/MacOS/*; do
+              got=$(lipo -archs "$bin")
+              if [ "$got" = "$want" ]; then echo "ok       $want  ${bin##*/}"; else echo "WRONG    ${bin##*/} is '$got', not $want"; bad=1; fi
+            done
+          done
+          exit $bad
+
+      - uses: https://git.carino.systems/ci/release-upload@v1
+        with:
+          tag: ${{ needs.release.outputs.tag }}
+          files: |
+            out/*.dmg
+            out/*.app.tar.gz
