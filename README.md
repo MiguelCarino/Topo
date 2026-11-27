@@ -58,6 +58,8 @@ Static files, no build step. `tests/run.sh` runs every suite in headless Chromiu
 
 Topo also comes as desktop apps (Windows, macOS and Linux, on x64 and Arm) and as a plain offline zip, from [GitHub Releases](https://github.com/MiguelCarino/Topo/releases). A `v*` tag pushed to Forgejo builds the zip, the x64 Linux app and both Mac apps on Carino's own machines into a Forgejo release (`.forgejo/workflows/release.yml`); nothing is public until the owner publishes it. Windows and Arm Linux are then built on GitHub (`.github/workflows/builds.yml`) into the same release.
 
+Build instructions: [BUILDING.md](BUILDING.md).
+
 - **Zip:** unzip, open `index.html` in a desktop browser. It is the website's files byte for byte.
 - **Desktop apps** ([Tauri v2](https://v2.tauri.app/), the system webview): `.dmg` for macOS, `.msi` and `-setup.exe` for Windows, `.deb`, `.rpm` and `.AppImage` for Linux. They run the same files as the website; only the staged copy's CSP adds the app's IPC origins (`ipc:`, `http://ipc.localhost`).
 - **Unsigned.** macOS: the app is signed ad hoc; approve it under System Settings > Privacy & Security > Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/Topo.app`. Windows: SmartScreen shows "More info > Run anyway"; WebView2 ships inside the installers (Tauri's `offlineInstaller` mode), so they install with no internet, as on an intranet. Linux: the AppImage needs FUSE, or `--appimage-extract-and-run`.
