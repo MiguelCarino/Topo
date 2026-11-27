@@ -11,7 +11,7 @@ is published there.
 
 | Platform | Architecture | Files | Built on | Job |
 |---|---|---|---|---|
-| Any | Any | `Topo-<v>-offline.zip` | Beelink (`docker`, the runner's default image, node:22-bookworm) | `release` |
+| Any | Any | `Topo-<v>-offline.zip` | Beelink (`docker`, the runner's default image, node:22-bookworm) | `zip` |
 | Linux | x86-64 | `Topo_<v>_amd64.deb`, `Topo-<v>-1.x86_64.rpm`, `Topo_<v>_amd64.AppImage` | Beelink (`docker`, ubuntu:22.04) | `linux-x64` |
 | Linux | x86-64 | `topo-monitor-<v>-linux-amd64.tar.gz`, `topo-monitor-<v>-1.x86_64.rpm`, `topo-monitor_<v>_amd64.deb` | Beelink (`docker`, ubuntu:22.04) | `monitor-x64` |
 | macOS | Arm64 | `Topo_<v>_aarch64.dmg`, `Topo_aarch64.app.tar.gz` | Mac (`macos`, rustup stable, Go from server/go.mod, Tauri CLI 2.12.4) | `macos` |
@@ -20,7 +20,12 @@ is published there.
 | Windows | Arm64 | `Topo_<v>_arm64-setup.exe`, `topo-monitor-<v>-windows-arm64.zip` | GitHub (published release, windows-latest, cross-built for aarch64-pc-windows-msvc) | `builds.yml` on GitHub |
 | Linux | Arm64 | `Topo_<v>_arm64.deb`, `Topo-<v>-1.aarch64.rpm`, `Topo_<v>_aarch64.AppImage`, `topo-monitor-<v>-linux-arm64.tar.gz`, `topo-monitor-<v>-1.aarch64.rpm`, `topo-monitor_<v>_arm64.deb` | GitHub (published release, ubuntu-22.04-arm) | `builds.yml` on GitHub |
 
-No SHA256SUMS file is attached.
+Each Forgejo job attaches `SHA256SUMS-<job>.sig` (its files' hashes, signed with Carino's build key).
+
+Testing builds of main (nightly when main has new commits, or `git/ci run Topo release.yml` with no tag) are
+Forgejo pre-releases `testing-<date>.<run>` with version `<newest tag's version>+testing.<date>.<run>`
+(`26.11.0+testing.20261127.12`, in the file names too). They have only the Forgejo files above: no Windows
+and no Arm64 Linux, which GitHub builds from published tags only.
 
 ## Release a version
 
@@ -36,7 +41,7 @@ git/ci runs Topo                                 # the runs, with links
 ```
 
 - `release.yml` takes the tag through `workflow_dispatch` (input `tag`, plus `platforms`: `all`, `x64` or
-  `arm64`). It never makes a tag: run with no tag, it fails and prints the next tag of this month to push.
+  `arm64`). It never makes a v* tag: run with no tag, it makes a testing build of main.
   `platforms=arm64` skips `linux-x64` and `monitor-x64` and builds only the Apple silicon Mac app.
 - A re-run replaces the files it attached before (same name).
 - The `macos` job waits while the Mac's runner is offline; the other files are attached already.
