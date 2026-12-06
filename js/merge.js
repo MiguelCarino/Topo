@@ -109,7 +109,14 @@ const MERGE_SKIP = {
 };
 // Findings whose scope names a subnet (diagnostics.js address-capacity,
 // dhcp-pool) or a Wi-Fi network (wifi-security), so it is remapped with it.
-const MERGE_SCOPE_REFS = { 'address-capacity': 'networks', 'dhcp-pool': 'networks', 'wifi-security': 'wifi' };
+const MERGE_SCOPE_REFS = { 'address-capacity': 'networks', 'dhcp-pool': 'networks', 'wifi-security': 'wifi',
+    // Security zones (v22): a zone, or a pair of them ('sz1:sz2'), every part a zone id.
+    'zone-return': 'zones', 'zone-empty': 'zones', 'zone-overlap': 'zones' };
+// The checks whose scope is ids all through, each part remapped: 'a:b'.
+const MERGE_SCOPE_ALL = new Set(['zone-return', 'zone-overlap']);
+// …and of those, the ones whose parts are an unordered pair, written sorted
+// (zoneFindings): sorted again once remapped, or new ids could flip the order.
+const MERGE_SCOPE_SORTED = new Set(['zone-overlap']);
 const MERGE_STEP_MAX = 40;        // placeAdded: grid steps tried right, then down
 const MERGE_BESIDE_GAP = 160;     // as besideTheMap (js/add.js)
 
@@ -462,6 +469,11 @@ const mgIfaceRef = (ctx, theirsNodeId, ifaceId) => {
 function mergeScopeRef(ctx, check, scope) {
     const kind = MERGE_SCOPE_REFS[check];
     if (!kind || typeof scope !== 'string' || !scope) return scope;
+    if (MERGE_SCOPE_ALL.has(check)) {
+        const parts = scope.split(':').map((part) => mgRef(ctx, kind, part));
+        if (MERGE_SCOPE_SORTED.has(check)) parts.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+        return parts.join(':');
+    }
     const i = scope.indexOf(':');
     const head = i < 0 ? scope : scope.slice(0, i), tail = i < 0 ? '' : scope.slice(i);
     return mgRef(ctx, kind, head) + tail;

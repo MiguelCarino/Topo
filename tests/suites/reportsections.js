@@ -58,7 +58,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const HEADS = {
     findings: ['Findings', 'To check on the next visit', 'Known / accepted'], providers: ['Providers'], diagram: ['Topology'],
     devices: ['Device inventory'], inventory: ['Inventory'], racks: ['Racks'], ports: ['Switch ports'], cables: ['Connections'],
-    wifi: ['Wi-Fi'], addressing: ['Addressing'], vlans: ['VLANs'], searches: ['Saved searches'],
+    wifi: ['Wi-Fi'], addressing: ['Addressing'], zones: ['Security zones'], vlans: ['VLANs'], searches: ['Saved searches'],
     changes: ['Changes since the last back-up', 'Changes since the last report']
   };
   const H3 = { capAddresses: 'Addresses', capPorts: 'Ports', capPoe: 'PoE' };
@@ -172,8 +172,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // The Network log needs a log, which no shipped template has: it is
     // held just below (and in tests/suites/mergeapply.js).
     // The Problems and visits need a report, which no shipped template has
-    // either: held below too.
-    const printable = KEYS.filter((k) => !REPORT_SECTIONS.find((s) => s.key === k).reserved && k !== 'history' && k !== 'log' && k !== 'incidents');
+    // either: held below too. Nor do any have security zones: their section
+    // and its tick are held in tests/suites/zonechecks.js.
+    const printable = KEYS.filter((k) => !REPORT_SECTIONS.find((s) => s.key === k).reserved && k !== 'history' && k !== 'log' && k !== 'incidents' && k !== 'zones');
     ok('every section turns up in some document here', printable.every((k) => seen.has(k)), show(printable.filter((k) => !seen.has(k))));
     ok('each tick takes out exactly its own section and leaves every other byte for byte', !wrong.length, show(wrong));
     {
