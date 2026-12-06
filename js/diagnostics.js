@@ -3180,8 +3180,9 @@ function flyToFinding(f, from, row, landed) {
 }
 
 // A on the keyboard: to the Findings tab, and from it back to Configuration.
+// A collapsed rail (TopoRail) has no tab in sight: A docks it on Findings.
 function toggleFindingsTab() {
-    if (findingsTabShown()) showConfigTab('config');
+    if (findingsTabShown() && !TopoRail.collapsedNow()) showConfigTab('config');
     else openFindingsTab();
 }
 const findingsTabShown = () => document.getElementById('findTabBtn')?.getAttribute('aria-selected') === 'true';

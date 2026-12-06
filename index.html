@@ -206,10 +206,19 @@
     <!-- Workspace shell (carino-ui.css): the rail on the left, the canvas as
          the pane. At 900px and below carino-ui.js turns the rail into a drawer. -->
     <div class="ws topo-ws">
+        <!-- The rail collapsed (TopoRail, js/state.js): on a desktop, this
+             narrow strip is what is left of it, and » docks it again. -->
+        <div id="railStrip" class="rail-strip">
+            <button id="railDockBtn" type="button" class="rail-strip-btn" aria-controls="railAside" aria-expanded="true"
+                data-i18n-title title="Show the panel (P)" data-i18n-aria-label aria-label="Show the panel"><span aria-hidden="true">»</span></button>
+        </div>
         <!-- 340px (Branding's rail). An interface row has to fit a name, a full
              /24 CIDR (~146px) and its toggles, so the row's own controls are
              kept narrow in css/app.css rather than the rail made wider. -->
-        <aside class="ws-rail topo-rail">
+        <aside class="ws-rail topo-rail" id="railAside">
+            <!-- Collapse (desktop only): the map gets the window's width. -->
+            <button id="railCollapseBtn" type="button" class="rail-collapse-btn" aria-controls="railAside" aria-expanded="true"
+                data-i18n-title title="Collapse the panel (P)" data-i18n-aria-label aria-label="Collapse the panel"><span aria-hidden="true">«</span></button>
 
             <!-- The library folded to one row while something is selected
                  (updateRailWrap, js/ui.js); a click keeps it open, another
@@ -1538,6 +1547,10 @@
                                     <label class="set-row">
                                         <input type="checkbox" id="setSubnetZones">
                                         <span><span data-i18n>Draw subnet zones</span><br><span class="dlg-dim" data-i18n>The shaded area round each subnet's devices.</span></span>
+                                    </label>
+                                    <label class="set-row">
+                                        <input type="checkbox" id="setRailCollapsed">
+                                        <span><span data-i18n>Collapse the side panel</span><br><span class="dlg-dim" data-i18n>On a wide screen the map gets the whole width, and a narrow strip is left at the side. «, » and the P key do the same. Kept in this browser.</span></span>
                                     </label>
                                     <div class="set-field">
                                         <label class="prop-lbl" for="setMapInk" data-i18n>Background</label>

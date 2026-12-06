@@ -3130,6 +3130,10 @@ const SHORTCUTS = [
     // or with nothing selected the search box as / does.
     { keys: ['W'], label: 'Where is it plugged in?', simpleHidden: false, test: (e) => e.key.toLowerCase() === 'w',
       run: () => locateKey() },
+    // Collapse (TopoRail, js/state.js): the docked rail to a strip and back.
+    // In the drawer's layout it is not a key's to do: the ☰ opens the drawer.
+    { keys: ['P'], label: 'Collapse or show the side panel', test: (e) => e.key.toLowerCase() === 'p' && !TopoRail.isDrawer(),
+      run: () => TopoRail.toggleCollapsed() },
     { keys: ['0'], label: 'Reset zoom to 1:1', test: (e) => e.key === '0',
       run: () => document.getElementById('zoomResetBtn').click() },
     { keys: ['+', '−'], label: 'Zoom in / out', test: (e) => ['+', '=', '-', '_'].includes(e.key),
