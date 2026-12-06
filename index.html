@@ -1129,6 +1129,9 @@
             <svg id="traceLayer" class="topo-svg trace-layer" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g id="traceWorkspace"></g></svg>
             <svg id="networkCanvas" class="topo-svg" xmlns="http://www.w3.org/2000/svg">
                 <g id="workspace">
+                    <!-- Security zones (js/zonemap.js): at the bottom, under the
+                         subnet zones, which are finer and drawn inside them. -->
+                    <g id="layer-szones" data-adv></g>
                     <g id="layer-zones" data-adv></g>
                     <!-- Group frames (js/groupmap.js): under the cables, over the zones. -->
                     <g id="layer-groups" data-adv></g>
@@ -3153,6 +3156,7 @@
     <script src="js/data.js"></script>
     <script src="js/diagnostics.js"></script>
     <script src="js/ui.js"></script>
+    <script src="js/zonemap.js"></script>
     <script src="js/phone.js"></script>
     <script src="js/dialog.js"></script>
     <script src="js/report.js"></script>
