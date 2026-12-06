@@ -22,7 +22,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
   try {
     const NB = window.TopoNetbox, I = window.TopoImporters;
     ok('the exporter and the importer are loaded', !!(NB && NB.buildNetboxSet && I && I.get('netbox')));
-    const NOT_CARRIED = ['annotations', 'report', 'searches', 'tableView', 'accepted', 'pinned', 'incidents', 'log', 'expectedLife', 'id', 'updated', 'rev', 'base', 'prior', 'v'];
+    const NOT_CARRIED = ['annotations', 'report', 'searches', 'tableView', 'accepted', 'pinned', 'incidents', 'log', 'expectedLife', 'id', 'updated', 'rev', 'base', 'prior', 'v',
+      // NetBox has no security zones (v22), as it has no address lists.
+      'zones', 'lists'];
     const sortById = (l) => (Array.isArray(l) ? l.slice().sort((a, b) => String(a.id).localeCompare(String(b.id))) : l);
     const norm = (doc) => {
       const c = canonicalDoc(doc);

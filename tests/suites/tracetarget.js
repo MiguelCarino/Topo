@@ -80,7 +80,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
       replaceDocument(cloneData(templatesData[k]));
       const ids = state.nodes.map((n) => n.id);
       for (let i = 0; i < ids.length && i < 12; i++) {
-        const reach = calculateReachability(ids[i], { port: '', vlan: true });
+        // As the map's Trace walks: the VLANs and the security zones obeyed.
+        const reach = calculateReachability(ids[i], { port: '', vlan: true, zones: true });
         for (let j = 0; j < ids.length && j < 12; j++) {
           if (i === j) continue;
           asked++;

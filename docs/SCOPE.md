@@ -5194,8 +5194,8 @@ records.
 - **9m. The desktop app starts them** (D452, and 9g's desktop half): the
   two commands, the buttons, the missing-program link.
 - **9n. Security zones** (D464): format v22 and the model, reach, the
-  editor and search, the map, the checks and the report, the importers
-  (stages 1-6 of docs/security-zones-plan.md); the samples later.
+  editor and search, the map, the checks and the report, the importers and
+  the samples (stages 1-7 of docs/security-zones-plan.md).
 
 ### Also worth having (not in the phases yet)
 
@@ -5910,7 +5910,7 @@ records.
     program was started by a test, and the running app was not driven in
     a desktop session. The Windows and macOS halves (the new console, the
     folders looked in, `open -a`) were not compiled or run here.
-  - [x] 9n. Security zones (2026-12-06; D464), stages 1-6 of
+  - [x] 9n. Security zones (2026-12-06; D464), stages 1-7 of
     docs/security-zones-plan.md. `ZONE_FIELDS` and the verdict helpers
     (`zoneVerdict`, `zoneConnection`, `zoneRegions`) in `js/model.js`,
     `schema/topo-v22.json`; the walk's zone firewall in `reachWalk` and
@@ -5921,8 +5921,12 @@ records.
     Stage 6, the importers: the Cisco IOS running-config importer
     (`configImporter` in `js/importers/cisco.js`), UniFi's zones and
     policies and MikroTik's interface lists, through `importedZones` in
-    `js/importers/common.js`; `zoneimport`. Not yet: pfSense/OPNsense (a
-    separate decision in the plan) and samples with zones (stage 7).
+    `js/importers/common.js`; `zoneimport`. Stage 7, the samples: the
+    Zone-based Firewall sample (one card, no simple version: a textbook
+    diagram, not a site), Bank Branch's Core Router and the DMZ block with
+    zones (a block's zones follow its copy, `insertBlockNow` in `js/add.js`);
+    `zonesamples`, and the report's GOLD values for bank and zbf. Not done:
+    pfSense/OPNsense, a separate decision in the plan.
   - [x] 9k. The headless monitor (2026-11-17; D448, D455-D460).
     `desktop/monitor` (`src/main.rs`, `src/parts.rs`, the unit file); in
     the app's shared files only `monitorlink.rs` changed (two methods with

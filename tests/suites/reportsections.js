@@ -306,7 +306,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // name a provider of their own now also list their group's provider of
     // another service.
     const GOLD = {
-    bank: ['6db1518a:34269', '9f660fdc:31567', '87be14b6:37361'],
+    bank: ['537fc0da:35539', 'baca54ec:32837', 'ef5274c6:38631'],
     bank_simple: ['4cbc5acd:30308', '5ad7d3d4:28479', '5d0d6954:34273'],
     callcenter: ['349ae468:46351', '79f3f9d2:42821', 'de73cf8c:48615'],
     callcenter_simple: ['10bb7a54:33414', '654ce373:31298', '8e0a2761:37092'],
@@ -346,6 +346,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     vessel_simple: ['40da83e7:33604', 'ffadf2f:31583', '6440097b:37377'],
     warehouse: ['f5aae43:36069', 'f6299047:33753', 'f431bd39:39547'],
     warehouse_simple: ['4c3f7c:31518', '4a011b87:29503', '3a6cf767:35297'],
+    // The textbook zone-based firewall (stage 7 of docs/security-zones-plan.md);
+    // Bank Branch's values above changed with its zones (its Security zones section).
+    zbf: ['aa67e79a:34368', '4ce8d2f7:32930', 'd1dd283b:38724'],
     };
     const fnv = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x.toString(16) + ':' + str.length; };
     const goldImg = { url: 'data:image/png;base64,AAAA', width: 3000, height: 2000, scale: 1 };
