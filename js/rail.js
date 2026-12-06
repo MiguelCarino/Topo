@@ -160,7 +160,11 @@ const TopoRail = {
     // One per panel tab, made from the tabs themselves, so the words, the
     // hidden ones (Wi-Fi, Problems, the full editor's own) and the counts
     // (Findings, Problems) follow them.
+    // Only while the strip is on screen: docked, or in the drawer's layout,
+    // the tabs change often and the strip has nothing to show. A collapse
+    // runs sync(), which brings it up to date.
     syncStrip() {
+        if (!TopoRail.collapsedNow()) return;
         const box = document.getElementById('railStripTabs');
         const tabs = document.querySelectorAll('.topo-rail .cfg-tabs .cfg-tab');
         if (!box || !tabs.length) return;
