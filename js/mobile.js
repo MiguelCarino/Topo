@@ -38,8 +38,8 @@
     // handy bar (and its ☰) is hidden while the drawer is open and a phone has
     // no Esc, so without it the only way out was the scrim's thin strip on the
     // right. Sticky at the top of the rail, which is the drawer's one
-    // scroller on a phone (css/app.css). The ✕ clicks the ☰, carino-ui.js's
-    // [data-ws-toggle], so aria-expanded stays in step.
+    // scroller on a phone (css/app.css). The ✕ closes it through TopoRail
+    // (js/state.js), which clicks the ☰, so aria-expanded stays in step.
     var railHead = document.createElement('div');
     railHead.id = 'railHead';
     railHead.className = 'rail-head';
@@ -58,24 +58,19 @@
         '<button type="button" id="railClose" class="rail-close" title="Close controls" aria-label="Close controls"' +
         ' data-i18n-title="" data-i18n-aria-label=""><span aria-hidden="true">✕</span></button>';
     aside.insertBefore(railHead, aside.firstChild);
-    railHead.querySelector('#railClose').addEventListener('click', function () {
-        var menu = document.getElementById('handyMenu');
-        if (menu && ws && ws.classList.contains('drawer-open')) menu.click();
-    });
+    railHead.querySelector('#railClose').addEventListener('click', function () { TopoRail.conceal(); });
     [['#drawerNavBtn', 'Show the menu bar'], ['#drawerNetworksBtn', 'My networks']].forEach(function (p) {
         var b = railHead.querySelector(p[0]);
         var l = typeof t === 'function' ? t(p[1]) : p[1];
         b.title = l; b.setAttribute('aria-label', l);
     });
     railHead.querySelector('#drawerNetworksBtn').addEventListener('click', function () {
-        var menu = document.getElementById('handyMenu');
-        if (menu && ws && ws.classList.contains('drawer-open')) menu.click();
+        TopoRail.conceal();
         var item = document.getElementById('myNetworksBtn');
         if (item) item.click();
     });
     railHead.querySelector('#drawerNavBtn').addEventListener('click', function () {
-        var menu = document.getElementById('handyMenu');
-        if (menu && ws && ws.classList.contains('drawer-open')) menu.click();
+        TopoRail.conceal();
         var handle = document.getElementById('navHandle');
         if (handle) handle.click();
     });
@@ -297,10 +292,7 @@
     }
 
     function openSelectionEditor() {
-        if (ws && !ws.classList.contains('drawer-open')) {
-            var menu = document.getElementById('handyMenu');
-            if (menu) menu.click();   // carino-ui.js opens on a [data-ws-toggle] click only
-        }
+        TopoRail.reveal();
         if (typeof showConfigTab === 'function') showConfigTab('config');
         var multi = state.selection.size > 1;
         var target = multi ? document.getElementById('multiSelectionPane') : document.getElementById('propName');
@@ -350,11 +342,8 @@
     // ---- The palette on a phone (Mobile batch 2) ----
     // js/ui.js's palette asks these first and does its desktop click when
     // they say no (above the breakpoint, they always do).
-    function drawerOpen() { return !!(ws && ws.classList.contains('drawer-open')); }
-    function closeDrawer() {
-        var menu = document.getElementById('handyMenu');
-        if (drawerOpen() && menu) menu.click();
-    }
+    function drawerOpen() { return TopoRail.isOpen(); }
+    function closeDrawer() { TopoRail.conceal(); }
     // Text or Note: the editor goes on the map, so the drawer goes first, or
     // the phone's keyboard comes up for a note the drawer and scrim cover.
     // Centred across the uncovered map (mapViewport, js/app.js) and in the

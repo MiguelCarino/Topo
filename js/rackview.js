@@ -175,11 +175,7 @@ function openRackView(id) {
     if (!isRackGroup(rack) || isReduced()) return false;
     _rv.rackId = rack.id;
     // On a phone the rail is a drawer over the pane: shut, so the rack shows.
-    const ws = document.querySelector('.topo-ws');
-    if (ws && ws.classList.contains('drawer-open') && mqMatches(DRAWER_MQ)) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.conceal();
     setView('rack');
     renderRackView(true);
     // The device selected on the map is shown where it sits in the rack.
@@ -1931,11 +1927,7 @@ function openCablePorts(link) {
     if (typeof showConfigTab === 'function') showConfigTab('config');
     selectEntries([{ type: 'link', id: link.id }]);
     renderRackView(true);
-    const ws = document.querySelector('.topo-ws');
-    if (ws && !ws.classList.contains('drawer-open') && mqMatches(DRAWER_MQ)) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.reveal();
     const ports = document.getElementById('linkPortProps');
     if (ports && !ports.classList.contains('hidden') && ports.scrollIntoView) ports.scrollIntoView({ block: 'nearest' });
 }
