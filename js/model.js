@@ -5636,6 +5636,33 @@ function zoneConnection(fw, inIface, outIface, port, zones = state.zones) {
     if (back.allow) return there;
     return Object.assign({}, there, { allow: false, reason: 'no-return', back });
 }
+// Which devices lie in which zone: a device is in zone Z of firewall F when a
+// way over the cables from one of Z's interfaces reaches it without crossing
+// F (docs/security-zones-plan.md). Computed, never stored. A device reached
+// from two zones of one firewall (a loop round it) is in both, which is a
+// finding, not a guess. -> Map deviceId -> [zone, ...]; the firewall itself
+// is in none. Kept for the length of a lookup pass (search runs in one).
+function zoneRegions(zones = state.zones) {
+    const own = zones === state.zones;
+    if (lookupPass && own && lookupPass.zoneRegions) return lookupPass.zoneRegions;
+    const out = new Map();
+    (zones || []).forEach((z) => {
+        const fwId = z.device, members = new Set(z.members || []);
+        const seen = new Set([fwId]), queue = [];
+        const reach = (id) => { if (!seen.has(id)) { seen.add(id); queue.push(id); } };
+        linksAtNode(fwId).forEach((l) => { if (members.has(ifaceIdOn(l, fwId))) reach(l.source === fwId ? l.target : l.source); });
+        for (let i = 0; i < queue.length; i++) {
+            const list = out.get(queue[i]) || [];
+            if (!list.includes(z)) list.push(z);
+            out.set(queue[i], list);
+            linksAtNode(queue[i]).forEach((l) => reach(l.source === queue[i] ? l.target : l.source));
+        }
+    });
+    if (lookupPass && own) lookupPass.zoneRegions = out;
+    return out;
+}
+// The zones a device lies in (zoneRegions).
+const zonesHolding = (node, zones = state.zones) => (node ? zoneRegions(zones).get(node.id) || [] : []);
 const makeWatch = (fields) => readFields(WATCH_FIELDS, Object.assign({ id: nextId('wa') }, fields));
 const watchById = (id, list = state.watch) => (id ? (list || []).find((w) => w.id === id) || null : null);
 // What a watched address is called: its name, else its address.

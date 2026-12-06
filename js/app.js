@@ -2021,6 +2021,10 @@ function applyDoc(json) {
     updateUndoButtons();
     // The Expected life by type dialog, if open, shows the step's values.
     if (typeof refreshLifeDialog === 'function') refreshLifeDialog();
+    // So do the address lists and the security zones: their controls hold
+    // the records the step has just replaced.
+    if (window.TopoLists && !document.getElementById('listsDialog').hidden) TopoLists.render();
+    if (window.TopoZones) TopoZones.render();
 }
 
 // A field still being typed into is the newest step, so it is filed first
@@ -3419,6 +3423,7 @@ function applyLocale(lang) {
     document.getElementById('restorePointsBtn').textContent = `↺ ${t('Restore points…')}`;
     document.getElementById('historyBtn').textContent = `🕘 ${t('History…')}`;
     document.getElementById('listsBtn').textContent = `🛡 ${t('Address lists…')}`;
+    document.getElementById('zonesBtn').textContent = `🧱 ${t('Security zones…')}`;
     document.getElementById('networkLogBtn').textContent = `≡ ${t('Network log…')}`;
     document.getElementById('csvMenuBtn').innerHTML = `📊 ${t('Spreadsheet')} <span class="cs-menu-note">CSV · TSV</span>`;
     document.getElementById('reportBtn').innerHTML = `📋 ${t('Site report')} <span class="cs-menu-note">${t('printable')}</span>`;

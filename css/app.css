@@ -920,8 +920,31 @@ select.select option, select.input option, select.select optgroup { background: 
 .al-refs { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
 .al-refs legend { float: left; margin-right: 6px; padding: 0; }
 .al-del { justify-self: start; }
+/* Security zones (js/zones.js): a card per zone firewall, its zones, and the
+   rule grid (rows from, columns to). The grid scrolls sideways in its card
+   when a firewall has many zones, rather than squeeze its selects. */
+.sz-card { display: grid; gap: 10px; }
+.sz-title { margin: 0; }
+.sz-title .sz-device { font-size: var(--fs-body); font-weight: 700; }
+.sz-zone { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--border); }
+.sz-grid { border-collapse: collapse; font-size: var(--fs-sm); display: block; overflow-x: auto; max-width: 100%; }
+.sz-grid caption { text-align: left; padding-bottom: 4px; }
+.sz-grid th, .sz-grid td { padding: 4px 6px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+.sz-grid th { font-weight: 600; white-space: nowrap; }
+.sz-same { color: var(--text-muted); font-style: italic; }
+.sz-cell { display: grid; gap: 4px; min-width: 9.5rem; }
+/* Wide enough for a rule grid of three zones and the device itself without
+   clipping its words; more zones scroll sideways (.sz-grid). */
+.modal.topo-paste.topo-zones { width: min(60rem, calc(100vw - 24px)); max-width: min(60rem, calc(100vw - 24px)); }
+.sz-cell .select, .sz-cell .input { width: 100%; }
+.sz-ports { font-family: var(--mono); }
+.sz-add { justify-self: start; }
+.sz-addrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.sz-addrow .select { flex: 1 1 10rem; min-width: 0; }
+.if-zone .if-zone-in { flex: 1 1 0; min-width: 0; }
 @media (max-width: 640px) {
     .al-card .input, .al-card .al-ref, .al-del, #listsAddBtn, .topo-lists .modal-foot .btn { min-height: 44px; }
+    .sz-card .input, .sz-card .select, .sz-card .al-ref, .sz-add, .sz-addrow .select, .sz-addrow .btn, .topo-zones .modal-foot .btn { min-height: 44px; }
     .al-card .al-ref { display: inline-flex; align-items: center; }
     .topo-lists .modal-x { min-width: 44px; min-height: 44px; }
 }
