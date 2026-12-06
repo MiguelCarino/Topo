@@ -1163,7 +1163,7 @@ const MAP_BOTTOM_OVERLAYS = '#docBar, #handyBar, #readOnlyBanner, #storageBanner
 function mapViewport() {
     const r = document.getElementById('networkCanvas').getBoundingClientRect();
     const full = { left: 0, top: 0, width: r.width, height: r.height };
-    if (!phoneChrome() || !r.width || !r.height) return full;
+    if (!phoneChrome() || !r.width || !r.height) return railPeekInset(full, r);   // a peek covers the left (js/rail.js)
     // While boot is still deciding (body.chrome-pending, css/app.css) the
     // bars are hidden, and boot's first fit would frame under them. They are
     // measured as they will be: the class comes off for the measuring and
@@ -3120,9 +3120,9 @@ const SHORTCUTS = [
       run: () => { if (state.selectedType === 'node' && state.selectedId && window.TopoTraceTarget) TopoTraceTarget.armFrom(state.selectedId); } },
     { keys: ['L'], label: 'Link from the selected node', test: (e) => e.key.toLowerCase() === 'l',
       run: () => { if (state.selectedType === 'node' && state.selectedId) { state.linkSourceId = state.selectedId; renderCanvasOnly(); } } },
-    { keys: ['1'], label: 'Nodes tab', simpleLabel: 'Devices tab', test: (e) => e.key === '1', run: () => showLibraryTab('nodes') },
-    { keys: ['2'], label: 'Templates tab', simpleLabel: 'Examples tab', test: (e) => e.key === '2', run: () => showLibraryTab('templates') },
-    { keys: ['3'], label: 'Blocks tab', simpleHidden: true, test: (e) => e.key === '3', run: () => showLibraryTab('blocks') },
+    { keys: ['1'], label: 'Nodes tab', simpleLabel: 'Devices tab', test: (e) => e.key === '1', run: () => { showLibraryTab('nodes'); TopoRail.openPeek('library'); } },
+    { keys: ['2'], label: 'Templates tab', simpleLabel: 'Examples tab', test: (e) => e.key === '2', run: () => { showLibraryTab('templates'); TopoRail.openPeek('library'); } },
+    { keys: ['3'], label: 'Blocks tab', simpleHidden: true, test: (e) => e.key === '3', run: () => { showLibraryTab('blocks'); TopoRail.openPeek('library'); } },
     { keys: ['/'], label: 'Search the map and table', simpleHidden: true, test: (e) => e.key === '/',
       run: () => { const f = document.getElementById('queryInput'); f.focus(); f.select(); } },
     // Locate (js/locate.js): the selected device's Locate section (in the
@@ -3130,10 +3130,18 @@ const SHORTCUTS = [
     // or with nothing selected the search box as / does.
     { keys: ['W'], label: 'Where is it plugged in?', simpleHidden: false, test: (e) => e.key.toLowerCase() === 'w',
       run: () => locateKey() },
-    // Collapse (TopoRail, js/state.js): the docked rail to a strip and back.
+    // Collapse (TopoRail, js/rail.js): the docked rail to a strip and back.
     // In the drawer's layout it is not a key's to do: the ☰ opens the drawer.
     { keys: ['P'], label: 'Collapse or show the side panel', test: (e) => e.key.toLowerCase() === 'p' && !TopoRail.isDrawer(),
       run: () => TopoRail.toggleCollapsed() },
+    // The peek (js/rail.js) is the first thing Esc closes; the next Esc
+    // deselects, below. Its own line, so it comes first.
+    { keys: ['Esc'], label: 'Close the panel shown over the map', test: (e) => e.key === 'Escape' && TopoRail.peeking(),
+      run: () => TopoRail.closePeek({ focus: true }) },
+    // Enter on the map (not on a button, a link or a field) edits the
+    // selection: its first field, in a peek if the rail is collapsed.
+    { keys: ['Enter'], label: 'Edit the selection', test: (e) => e.key === 'Enter' && enterEditsSelection(),
+      run: () => editSelection() },
     { keys: ['0'], label: 'Reset zoom to 1:1', test: (e) => e.key === '0',
       run: () => document.getElementById('zoomResetBtn').click() },
     { keys: ['+', '−'], label: 'Zoom in / out', test: (e) => ['+', '=', '-', '_'].includes(e.key),

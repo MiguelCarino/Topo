@@ -206,11 +206,14 @@
     <!-- Workspace shell (carino-ui.css): the rail on the left, the canvas as
          the pane. At 900px and below carino-ui.js turns the rail into a drawer. -->
     <div class="ws topo-ws">
-        <!-- The rail collapsed (TopoRail, js/state.js): on a desktop, this
-             narrow strip is what is left of it, and » docks it again. -->
+        <!-- The rail collapsed (TopoRail, js/rail.js): on a desktop, this
+             narrow strip is what is left of it. » docks it again; each icon
+             below (made from the panel tabs) shows the rail over the map on
+             that tab, for a moment (a peek). -->
         <div id="railStrip" class="rail-strip">
             <button id="railDockBtn" type="button" class="rail-strip-btn" aria-controls="railAside" aria-expanded="true"
                 data-i18n-title title="Show the panel (P)" data-i18n-aria-label aria-label="Show the panel"><span aria-hidden="true">»</span></button>
+            <div id="railStripTabs" class="rail-strip-tabs" role="group" data-i18n-aria-label aria-label="Panels"></div>
         </div>
         <!-- 340px (Branding's rail). An interface row has to fit a name, a full
              /24 CIDR (~146px) and its toggles, so the row's own controls are
@@ -3134,6 +3137,7 @@
 
     <script src="js/oui.js"></script>
     <script src="js/state.js"></script>
+    <script src="js/rail.js"></script>
     <script src="js/i18n.js"></script>
     <script src="js/model.js"></script>
     <script src="js/data.js"></script>
