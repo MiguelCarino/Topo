@@ -2578,6 +2578,13 @@ body.rack-view #conflictPill { display: none !important; }
     .ws-pane { padding: 16px; }
 }
 @media (min-width: 901px) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) and (prefers-reduced-motion: reduce) { .ws-rail { transition: none; } }
+/* A tablet's drawer (TABLET_DRAWER_MQ, js/state.js): no scrim. The map beside
+   the open drawer stays live, so a tap on another device swaps the card
+   rather than closing the drawer; a tap on empty map closes it (js/rail.js).
+   Phones, upright or on their side, keep the scrim. */
+@media (min-width: 641px) and (max-width: 900px) and (min-height: 501px) {
+    .ws.drawer-open .ws-scrim { display: none; }
+}
 /* 360px of height holds one row of bars, not three: the handy bar moves to
    the right (clear of the zoom column), and the document bar, the selection
    bar and the read-only banner take the row's left part (--handy-w is the
