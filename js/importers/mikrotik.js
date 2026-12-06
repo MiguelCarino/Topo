@@ -159,7 +159,7 @@ function vlanIds(text) {
     });
     return out;
 }
-const KNOWN = ['system identity', 'interface ethernet', 'interface bridge', 'interface bridge port', 'interface bridge vlan', 'interface vlan', 'interface bonding',
+const KNOWN = ['system identity', 'interface ethernet', 'interface bridge', 'interface bridge port', 'interface bridge vlan', 'interface vlan', 'interface bonding', 'interface list', 'interface list member',
     'interface wireless', 'interface wifi', 'interface wireless security-profiles', 'interface wifi security', 'interface wifi configuration',
     'ip address', 'ip pool', 'ip dhcp-server', 'ip dhcp-server network', 'ip dhcp-server lease', 'ip firewall address-list'];
 
@@ -396,6 +396,75 @@ function parseOne(b, f, warnings, notes, counters) {
         else if (action === 'accept') rules.push({ from, to, action: 'allow' });
     });
     if (groups.size) (b.addressGroups || (b.addressGroups = { groups: [], rules: [] })) && (b.addressGroups.groups.push(...groups.values()), b.addressGroups.rules.push(...rules));
+    // The interface lists as security zones (doc.zones, D464; stage 6 of
+    // docs/security-zones-plan.md): each list with members is a zone of this
+    // router, its member interfaces in it (the built-in all, none, dynamic and
+    // static are not zones). The forward chain's rules between two lists are
+    // the zone rules, the first that matches a pair counting, as RouterOS
+    // reads them: a rule that matches on more than lists, a protocol and its
+    // ports (addresses, one interface, connection marks…) is not one, and is
+    // counted. Accepted traffic comes back when an "established, related"
+    // accept is in the chain (inspect), else it is one way (pass). RouterOS
+    // lets through what no rule drops, so a pair no rule decides is recorded
+    // as allowed, and said. The input chain's rules from a list are its
+    // rules to the router itself.
+    const BUILTIN = new Set(['all', 'none', 'dynamic', 'static']);
+    const zl = new Map();   // list name -> { key, name, members, rules }
+    sec('interface list').forEach((c) => {
+        const n = c.args.name;
+        if (c.verb === 'add' && n && !BUILTIN.has(lc(n)) && !zl.has(n)) zl.set(n, { key: n, name: n, members: [], rules: [] });
+    });
+    sec('interface list member').forEach((c) => {
+        if (c.verb !== 'add' || lc(c.args.disabled) === 'yes' || !c.args.list || !c.args.interface || BUILTIN.has(lc(c.args.list))) return;
+        if (!zl.has(c.args.list)) zl.set(c.args.list, { key: c.args.list, name: c.args.list, members: [], rules: [] });
+        const ref = ifaceOf(c.args.interface);
+        if (ref && !zl.get(c.args.list).members.includes(ref.id)) zl.get(c.args.list).members.push(ref.id);
+    });
+    const zoneLists = [...zl.values()].filter((z) => z.members.length);
+    if (zoneLists.length) {
+        const ONLY = new Set(['chain', 'action', 'in-interface-list', 'out-interface-list', 'protocol', 'dst-port', 'comment', 'disabled', 'log', 'log-prefix', 'connection-state', 'place-before']);
+        const side = (v) => {
+            if (!v) return zoneLists.map((z) => z.key);
+            const neg = /^!/.test(v), name = v.replace(/^!/, '');
+            return zoneLists.map((z) => z.key).filter((k) => (neg ? k !== name : k === name));
+        };
+        const filters = sec('ip firewall filter').filter((c) => c.verb === 'add' && lc(c.args.disabled) !== 'yes');
+        const states = (c) => lc(c.args['connection-state']).split(',').map((x) => x.trim()).filter(Boolean);
+        const stateful = filters.some((c) => lc(c.args.chain) === 'forward' && lc(c.args.action) === 'accept' && states(c).some((x) => x === 'established' || x === 'related'));
+        const decided = new Map();   // 'a\u0000b' -> rule
+        let skipped = 0;
+        filters.forEach((c) => {
+            const chain = lc(c.args.chain), act = lc(c.args.action);
+            if (chain !== 'forward' && chain !== 'input') return;
+            const st = states(c);
+            if (st.length && !(st.length === 1 && st[0] === 'new')) return;   // the replies' and invalid packets' rules
+            if (Object.keys(c.args).some((k) => !ONLY.has(k))) { skipped++; return; }
+            if (!/^(accept|drop|reject)$/.test(act)) return;
+            const proto = lc(c.args.protocol);
+            if (c.args['dst-port'] && !/^(tcp|udp)$/.test(proto)) { skipped++; return; }
+            if (c.args['dst-port'] && act !== 'accept') { skipped++; return; }   // a drop of some ports: the pair is not decided by it
+            const ports = c.args['dst-port'] && act === 'accept' ? String(c.args['dst-port']).split(',').map((x) => `${proto}/${x.trim()}`).join(', ') : '';
+            if (proto && !c.args['dst-port'] && act === 'accept') { skipped++; return; }   // one protocol, every port: narrower than a zone rule
+            const froms = side(c.args['in-interface-list']);
+            const tos = chain === 'input' ? ['self'] : side(c.args['out-interface-list']);
+            froms.forEach((a) => tos.forEach((z) => {
+                if (a === z) return;
+                const k = `${a}\u0000${z}`;
+                if (decided.has(k)) return;
+                decided.set(k, act === 'accept' ? Object.assign({ to: z, action: stateful ? 'inspect' : 'pass' }, ports ? { ports } : {}) : { to: z, action: 'drop' });
+            }));
+        });
+        const open = [];
+        zoneLists.forEach((a) => zoneLists.forEach((z) => {
+            if (a === z) return;
+            const k = `${a.key}\u0000${z.key}`;
+            if (!decided.has(k)) { decided.set(k, { to: z.key, action: stateful ? 'inspect' : 'pass' }); open.push(`${a.name} → ${z.name}`); }
+        }));
+        decided.forEach((rule, k) => { const from = zl.get(k.split('\u0000')[0]); if (from) from.rules.push(rule); });
+        if (skipped) notes.push(C.issue('zone-rules-skipped', { file: f.name }, { n: skipped }));
+        if (open.length) notes.push(C.issue('zone-default-accept', { file: f.name }, { list: open.slice(0, 12).join(', ') }));
+        (b.zoneSpecs || (b.zoneSpecs = [])).push({ device: dev.id, zones: zoneLists });
+    }
     // Leases: clients, not cabled.
     sec('ip dhcp-server lease').forEach((c) => {
         const mac = C.macText(c.args['mac-address']);
@@ -451,6 +520,8 @@ function parse(files) {
         const al = C.addressLists(b.addressGroups.groups, b.addressGroups.rules);
         if (al.lists.length) doc.lists = al.lists;
     }
+    const zones = C.zones(b.zoneSpecs);
+    if (zones.length) doc.zones = zones;
     return { doc, warnings, notes, name: files.length === 1 && doc.nodes[0] ? doc.nodes[0].name : '', parts: b.partList(), counts: { leases: counters.leases } };
 }
 

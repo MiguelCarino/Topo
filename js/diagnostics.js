@@ -935,11 +935,21 @@ function ifaceOnNet(node, networkStr) {
     }
     return null;
 }
-// The interface a device is reached on through a link it is at the end of,
-// on a subnet: the link's own end, else the device's interface on it.
+// The interface a device is reached on, on a subnet: its interface on that
+// subnet (the one whose zone counts: a sub-interface or VLAN interface on a
+// trunk, a bond, an addressed port), else the end of the link it is at.
 function reachIfaceAt(device, link, networkStr) {
     const own = link && (link.source === device.id || link.target === device.id) ? ifaceIdOn(link, device.id) : null;
-    return own || ifaceOnNet(device, networkStr) || REACH_UNBOUND;
+    return ifaceOnNet(device, networkStr) || own || REACH_UNBOUND;
+}
+// A zone firewall's own cable cuts the fabric behind it only when its end
+// has an address (the port itself, or its bond): a port with none is a trunk
+// to sub-interfaces or VLAN interfaces, or unbound, and carries several
+// subnets, each decided by its own interface. -> the interface id, or null.
+function reachL3End(fw, link) {
+    const end = ifaceIdOn(link, fw.id);
+    const l3 = end ? l3IfaceFor(fw, end) : null;
+    return l3 && parseValidCIDR(l3.ip) ? end : null;
 }
 
 // ---- The VLAN-aware Trace (docs/BACKLOG.md feature 4, stage 3) ----
@@ -1123,7 +1133,9 @@ function reachWalk(queue, acc, handedOn) {
         const refused = fw ? new Set() : null;
         const originOk = fw ? (link) => {
             if (isOffNetMedium(link.medium)) return true;
-            const out = ifaceIdOn(link, currentId), v = fwPass(out);
+            const out = reachL3End(currentNode, link);
+            if (!out) return true;   // a trunk: each subnet is asked below
+            const v = fwPass(out);
             if (!v.allow && !refused.has(link.id)) {
                 refused.add(link.id);
                 acc.zoneBlocks.push({ fw: currentId, in: inIface, out: out || null, verdict: v, nodeId: link.source === currentId ? link.target : link.source });
@@ -1159,6 +1171,8 @@ function reachWalk(queue, acc, handedOn) {
                     ? vlanSubnetOn(currentNode, member, new Set(vlans.filter((v) => domain(v).nodes.has(id))), walkerRoutes)
                     : sharedSubnetOf(currentNode, member);
                 if (!shared || (blockInside && ni.inside.has(shared))) return;
+                // Seen through a zone firewall's trunk: its subnet's interface decides.
+                if (fw && !fwPass(ifaceOnNet(currentNode, shared)).allow) return;
             }
             reachableNodes.add(id);
         });
@@ -1207,7 +1221,7 @@ function reachWalk(queue, acc, handedOn) {
             // A zone firewall's way out toward the device (by the link when
             // it is the firewall's own, else its interface on the subnet).
             if (fw) {
-                const out = link && (link.source === currentId || link.target === currentId) ? ifaceIdOn(link, currentId) : ifaceOnNet(currentNode, shared);
+                const out = ifaceOnNet(currentNode, shared) || (link && (link.source === currentId || link.target === currentId) ? ifaceIdOn(link, currentId) : null);
                 const v = fwPass(out);
                 if (!v.allow) { acc.zoneBlocks.push({ fw: currentId, in: inIface, out: out || null, verdict: v, nodeId: deviceId }); return; }
             }
@@ -2709,16 +2723,21 @@ function zoneFindings() {
         }
         return netHolders.get(networkStr) || null;
     };
-    const ipCables = (fw, ifaceId) => linksAtNode(fw.id).filter((l) => l.source !== l.target && ifaceIdOn(l, fw.id) === ifaceId && !isNonIpMedium(effectiveMedium(l)));
-    // In use: a cable on it (a bond's on its members), or another live
-    // device on its subnet (a router-on-a-stick's sub-interface).
+    // Its cables (a bond's are on its members), and those carrying IP.
+    const cablesOf = (fw, iface) => [iface.id].concat(isBond(iface) ? iface.bond.members || [] : [])
+        .flatMap((id) => linksAtNode(fw.id).filter((l) => l.source !== l.target && ifaceIdOn(l, fw.id) === id));
+    // In use: an IP cable on it; with no cable at all, another live device on
+    // its subnet (a sub-interface or VLAN interface on a trunk).
     const inUse = (fw, iface) => {
-        if (ipCables(fw, iface.id).length) return true;
-        if (isBond(iface) && (iface.bond.members || []).some((m) => ipCables(fw, m).length)) return true;
+        const cables = cablesOf(fw, iface);
+        if (cables.length) return cables.some((l) => !isNonIpMedium(effectiveMedium(l)));
         const p = parseValidCIDR(iface.ip);
         const holders = p ? heldBy(p.networkStr) : null;
         return !!holders && [...holders].some((id) => id !== fw.id);
     };
+    // A zone holds layer-3 interfaces: an addressed one, or a bond. A port
+    // with no address (a trunk, a bond's member) is decided by them.
+    const isL3 = (fw, i) => isBond(i) || (!isBondMember(fw, i.id) && !!parseValidCIDR(i.ip));
     byFw.forEach(({ fw, zones: own }) => {
         const name = nameOf(fw);
         // Every interface, a bond's members too: the cables plug into them,
@@ -2730,12 +2749,12 @@ function zoneFindings() {
         // in the editor, with none ticked yet, cut nothing off).
         const zoned = own.some((z) => (z.members || []).some((id) => ifaceIds.has(id)));
         if (zoned) ifaces.forEach((i) => {
-            if (zoneOf(i.id)) return;
-            const cables = ipCables(fw, i.id);
-            if (!cables.length) return;
-            out.push({ key: 'zone-gap', level: 'warn', check: t('Unzoned port'), subject: name,
+            if (!isL3(fw, i) || zoneOf(i.id) || !inUse(fw, i)) return;
+            const cables = cablesOf(fw, i).filter((l) => !isNonIpMedium(effectiveMedium(l)));
+            // Its cables say which port it is; a sub-interface with none, its name.
+            out.push(Object.assign({ key: 'zone-gap', level: 'warn', check: t('Unzoned port'), subject: name,
                 detail: t('{port} is in no security zone: nothing passes between it and the zoned ports.', { port: i.name || i.id }),
-                nodeIds: [fw.id], linkIds: cables.map((l) => l.id) });
+                nodeIds: [fw.id], linkIds: cables.map((l) => l.id) }, cables.length ? {} : { scope: firmwareScope(`if:${i.name || i.id}`) }));
         });
         // zone-return
         own.forEach((z) => (z.rules || []).forEach((r) => {

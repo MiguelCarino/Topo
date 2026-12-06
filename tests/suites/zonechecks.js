@@ -137,7 +137,29 @@ window.addEventListener('load', () => { setTimeout(async () => {
     open(bonded(['e1', 'e2']));
     ok('the members zoned themselves: no "holds no interface"', zf('zone-empty').length === 0, show(zf('zone-empty').map((f) => f.detail)));
     open(bonded([]));
-    ok('nothing in INSIDE: each member\'s cable is an unzoned port', zf('zone-gap').map((f) => f.detail.split(' ')[0]).sort().join() === 'GigabitEthernet0/0,GigabitEthernet0/1', show(zf('zone-gap').map((f) => f.detail)));
+    ok('nothing in INSIDE: the bond is the unzoned port, with both its cables', zf('zone-gap').length === 1 && zf('zone-gap')[0].detail.startsWith('bond0 ') && zf('zone-gap')[0].linkIds.slice().sort().join() === 'l_r1sw1,l_r1sw1b', show(zf('zone-gap').map((f) => [f.detail, f.linkIds])));
+
+    // ---- 6d. A router on a stick: zones on sub-interfaces over one trunk ----
+    // R1's Fa0/0 has no address and carries two VLANs to Switch1: Fa0/0.10
+    // (PC1's subnet) in INSIDE, Fa0/0.20 (a guest's) in GUEST.
+    const stick = (guestZoned) => ZBF([IN(null, ['s10']), OUT(), { id: 'z3', name: 'DMZ', device: 'r1', members: ['i3'] }].concat(guestZoned ? [{ id: 'z4', name: 'GUEST', device: 'r1', members: ['s20'] }] : []), (d) => {
+      const r1 = d.nodes[0];
+      r1.interfaces[0].ip = '';
+      r1.interfaces.push(I('s10', 'FastEthernet0/0.10', '10.1.1.1/8'), I('s20', 'FastEthernet0/0.20', '10.20.0.1/24'));
+      d.nodes.push(N('g1', 'laptop', 'Guest', [I('i1', 'eth0', '10.20.0.7/24')], '10.20.0.1'));
+      d.links.push(L('l_g1', 'sw1', 'p6', 'g1', 'i1'));
+      d.nodes.find((n) => n.id === 'sw1').y = 300;   // room for the chip on the trunk
+    });
+    open(stick(true));
+    ok('the trunk itself (no address) is no unzoned port', zf('zone-gap').length === 0, show(zf('zone-gap').map((f) => f.detail)));
+    ok('the walk zones by the sub-interface: PC1 (INSIDE) does not reach the guest (no rule)', !TopoTraceTarget.answer('pc1', 'g1').reaches, TopoTraceTarget.answer('pc1', 'g1').why && TopoTraceTarget.answer('pc1', 'g1').why.text);
+    ok('…and the regions follow the subnets', zonesHolding(getNode('pc1')).map((z) => z.name).join() === 'INSIDE' && zonesHolding(getNode('g1')).map((z) => z.name).join() === 'GUEST',
+      zonesHolding(getNode('pc1')).map((z) => z.name).join() + ' / ' + zonesHolding(getNode('g1')).map((z) => z.name).join());
+    const tchip = document.querySelector('.sz-chip[data-link="l_r1sw1"]');
+    ok('on the map, the trunk\'s chip says so, not "no zone"', !!tchip && tchip.textContent === 'Fa0/0 · trunk' && tchip.classList.contains('sz-chip-trunk') && !tchip.classList.contains('sz-chip-none'), tchip && tchip.textContent);
+    open(stick(false));
+    const sg = zf('zone-gap');
+    ok('an unzoned sub-interface in use (no cable, a device on its subnet) is said, by its name', sg.length === 1 && sg[0].detail.startsWith('FastEthernet0/0.20 ') && !sg[0].linkIds.length && sg[0].scope === 'if:FastEthernet0/0.20', show(sg.map((f) => [f.detail, f.scope])));
 
     // ---- 6c. Zones with nothing in them yet ----
     open(ZBF([IN(null, []), OUT(null, [])]));

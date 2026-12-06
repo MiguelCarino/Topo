@@ -5661,14 +5661,31 @@ function zoneRegions(zones = state.zones) {
         const fwId = z.device, fw = getNode(fwId);
         const seen = new Set([fwId]), queue = [];
         const reach = (id) => { if (!seen.has(id)) { seen.add(id); queue.push(id); } };
-        // The cables on its interfaces (a bond's on its members).
-        linksAtNode(fwId).forEach((l) => { if (zoneOfIface(fw, ifaceIdOn(l, fwId), zones) === z) reach(l.source === fwId ? l.target : l.source); });
+        // The cables on its interfaces (a bond's on its members), when they
+        // have an address: a trunk's carry several zones' subnets.
+        linksAtNode(fwId).forEach((l) => {
+            const end = ifaceIdOn(l, fwId), l3 = end ? l3IfaceFor(fw, end) : null;
+            if (l3 && parseValidCIDR(l3.ip) && zoneOfIface(fw, end, zones) === z) reach(l.source === fwId ? l.target : l.source);
+        });
         for (let i = 0; i < queue.length; i++) {
             const list = out.get(queue[i]) || [];
             if (!list.includes(z)) list.push(z);
             out.set(queue[i], list);
             linksAtNode(queue[i]).forEach((l) => reach(l.source === queue[i] ? l.target : l.source));
         }
+        // And every device with an address on one of its interfaces' subnets
+        // that the cables did not reach (a sub-interface or VLAN interface on
+        // a trunk, a UniFi network): in the zone, and not walked on from, so
+        // one switch fabric carrying several VLANs does not put each VLAN's
+        // devices in every zone.
+        const nets = new Set();
+        ((fw && fw.interfaces) || []).forEach((i) => { if (zoneOfIface(fw, i.id, zones) === z) { const p = parseValidCIDR(i.ip); if (p) nets.add(p.networkStr); } });
+        if (nets.size) state.nodes.forEach((n) => {
+            if (n.id === fwId || seen.has(n.id) || !getValidIps(n).some((p) => nets.has(p.networkStr))) return;
+            const list = out.get(n.id) || [];
+            if (!list.includes(z)) list.push(z);
+            out.set(n.id, list);
+        });
     });
     if (lookupPass && own) lookupPass.zoneRegions = out;
     return out;
