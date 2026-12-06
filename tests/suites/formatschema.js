@@ -68,7 +68,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
 
     // ---- The guard ----
     const tables = [['node', NODE_FIELDS], ['iface', IFACE_FIELDS], ['link', LINK_FIELDS], ['cable', CABLE_FIELDS], ['network', NETWORK_FIELDS], ['group', GROUP_FIELDS],
-      ['wifi', WIFI_FIELDS], ['provider', PROVIDER_FIELDS], ['search', SEARCH_FIELDS]];
+      ['wifi', WIFI_FIELDS], ['provider', PROVIDER_FIELDS], ['search', SEARCH_FIELDS], ['addressList', LIST_FIELDS], ['securityZone', ZONE_FIELDS]];
     const missing = [];
     tables.forEach(([d, fields]) => fields.forEach((f) => { if (!(f.key in schema.$defs[d].properties)) missing.push(`${d}.${f.key}`); }));
     Object.keys(LOG_FIELDS).forEach((kind) => Object.keys(LOG_FIELDS[kind]).forEach((k) => { if (!(k in schema.$defs.logEntry.properties)) missing.push(`logEntry.${k}`); }));

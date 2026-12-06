@@ -1,7 +1,8 @@
 // Document version 21 (js/model.js; docs/SCOPE.md step 9c, D440; FORMAT.md):
-//   1. the version: 21, its schema file is the one named, a v20 document
-//      opens with only its `v` changed and writes none of the new keys, a v22
-//      document opens read-only and is not re-saved;
+//   1. the version: 21 or later (22 since the security zones), its schema
+//      file still published and saying so, a v20 document opens with only
+//      its `v` changed and writes none of the new keys, a document newer than
+//      this build opens read-only and is not re-saved;
 //   2. a cable's `uplink`: primary or backup, anything else dropped; the five
 //      kinds of link that carry no IP are kept, drawn and named, and an
 //      unknown kind is still refused by the table;
@@ -13,7 +14,7 @@
 //      name with a space or a colon dropped, tls and path for web only, at
 //      most eight), nothing left when nothing is valid;
 //   5. the round trip: saved, read back and saved again is the same text,
-//      and the saved document satisfies schema/topo-v21.json.
+//      and v21's schema knows each of its keys.
 window.addEventListener('load', () => { setTimeout(async () => {
   const out = [];
   const ok = (n, c, e) => out.push(`${c ? 'PASS' : 'FAIL'} :: ${n}${e ? ' :: ' + e : ''}`);
@@ -27,22 +28,21 @@ window.addEventListener('load', () => { setTimeout(async () => {
   try {
     setLocale('en');
     // ---- 1. The version ----
-    ok('the document version is 21', DOC_VERSION === 21);
-    ok('the schema it names is topo-v21.json', topoSchemaUrl() === 'https://topo.carino.systems/schema/topo-v21.json');
+    ok('the document version is 21 or later', DOC_VERSION >= 21);
     const schema = JSON.parse(await (await fetch('schema/topo-v21.json')).text());
-    ok('…and that file says so', schema.$id === topoSchemaUrl() && /document version 21/.test(schema.description));
+    ok('v21\'s schema is still published, and says what it is', schema.$id === 'https://topo.carino.systems/schema/topo-v21.json' && /document version 21/.test(schema.description));
     const v20 = { v: 20, nodes: [N('a', 'router'), N('b', 'pc')], links: [{ id: 'l1', source: 'a', target: 'b', medium: 'utp' }] };
     const frozen = show(v20);
     const m = migrateDoc(v20);
-    ok('a v20 document migrates with nothing but its v changed, input untouched', m.from === 20 && !m.newer && m.doc.v === 21 && show(v20) === frozen
+    ok('a v20 document migrates with nothing but its v changed, input untouched', m.from === 20 && !m.newer && m.doc.v === DOC_VERSION && show(v20) === frozen
       && show(Object.assign({}, m.doc, { v: 20 })) === frozen);
     open(v20);
     const s20 = saved();
-    ok('saved, it writes none of the new keys', s20.v === 21 && !/"(icon|access|uplink)"/.test(show(s20)));
-    const v22 = { v: 22, nodes: [N('a', 'router', { hologram: true })], links: [] };
-    ok('a v22 document is newer', migrateDoc(v22).newer === true);
-    open(v22);
-    ok('…and opens read-only, kept as it arrived', !!state.readOnly && show(state.readOnly.doc) === show(v22));
+    ok('saved, it writes none of the new keys', s20.v === DOC_VERSION && !/"(icon|access|uplink)"/.test(show(s20)));
+    const later = { v: DOC_VERSION + 1, nodes: [N('a', 'router', { hologram: true })], links: [] };
+    ok('a document newer than this build is newer', migrateDoc(later).newer === true);
+    open(later);
+    ok('…and opens read-only, kept as it arrived', !!state.readOnly && show(state.readOnly.doc) === show(later));
     state.readOnly = null;
 
     // ---- 2. A cable ----
@@ -100,7 +100,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     const kept = saved();
     ok('…with every new fact in it', show(kept.nodes[0].access) === '[{"kind":"web","port":8443,"tls":true,"path":"/login"},{"kind":"ssh","user":"admin"}]' && kept.nodes[0].icon === PNG
       && kept.links[0].uplink === 'primary' && kept.links[1].medium === 'serial', show(kept.nodes[0].access));
-    ok('the envelope names v21', withTopoSchema({ kind: 'nettopology', version: 1, doc: kept }).$schema === 'https://topo.carino.systems/schema/topo-v21.json');
+    ok('the envelope names this build\'s version', withTopoSchema({ kind: 'nettopology', version: 1, doc: kept }).$schema === topoSchemaUrl());
     // The schema knows each: the keys, and what they may hold.
     const node = schema.$defs.node.properties, link = schema.$defs.link.properties;
     ok('the schema lists the keys and their values', !!node.icon && node.icon.maxLength === ICON_MAX && new RegExp(node.icon.pattern).test(PNG) && !new RegExp(node.icon.pattern).test('data:image/gif;base64,AAAA')

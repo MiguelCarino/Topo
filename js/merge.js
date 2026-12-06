@@ -94,8 +94,8 @@ class MergeRefused extends Error {
 
 // The order the plan lists items in (the review's), and the order kinds are
 // matched in (a kind after every kind its records name).
-const MERGE_KINDS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'incidents', 'annotations', 'searches', 'columns', 'accepted', 'pinned', 'report', 'expectedLife', 'tableView'];
-const MERGE_LIST_KINDS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'incidents', 'annotations', 'searches', 'columns'];
+const MERGE_KINDS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'zones', 'incidents', 'annotations', 'searches', 'columns', 'accepted', 'pinned', 'report', 'expectedLife', 'tableView'];
+const MERGE_LIST_KINDS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'zones', 'incidents', 'annotations', 'searches', 'columns'];
 const MERGE_NOTE_KINDS = ['accepted', 'pinned'];
 const MERGE_STATUSES = ['added', 'changed', 'unchanged', 'removed', 'conflict'];
 // What a record of each kind holds that is not compared field by field: its
@@ -503,6 +503,12 @@ function mergeRemap(ctx, kind, rec) {
     } else if (kind === 'lists') {
         if (Array.isArray(r.blocked)) r.blocked = r.blocked.map((x) => mgRef(ctx, 'lists', x));
         if (Array.isArray(r.allowed)) r.allowed = r.allowed.map((x) => mgRef(ctx, 'lists', x));
+    } else if (kind === 'zones') {
+        // Its device's interfaces by that device's (theirs) id; a rule's
+        // target is a zone, or the firewall itself.
+        r.device = mgRef(ctx, 'nodes', rec.device);
+        if (Array.isArray(r.members)) r.members = r.members.map((x) => mgIfaceRef(ctx, rec.device, x));
+        if (Array.isArray(r.rules)) r.rules = r.rules.map((x) => Object.assign({}, x, { to: x.to === ZONE_SELF ? x.to : mgRef(ctx, 'zones', x.to) }));
     } else if (kind === 'watch') {
         if (r.via !== undefined) r.via = mgRef(ctx, 'nodes', r.via);
         if (r.group !== undefined) r.group = mgRef(ctx, 'groups', r.group);
@@ -545,6 +551,7 @@ function mergeLabel(kind, rec, names) {
     case 'wifi': return rec.ssid || rec.id;
     case 'watch': return rec.name ? `${rec.name} (${rec.address})` : rec.address || rec.id;
     case 'lists': return rec.name || rec.id;
+    case 'zones': return rec.name || rec.id;
     case 'providers': return rec.name || rec.service || rec.id;
     case 'incidents': return [rec.symptom, String(rec.text || '').slice(0, 60)].filter(Boolean).join(': ') || rec.id;
     case 'annotations': return String(rec.text || '').slice(0, 60) || rec.id;
@@ -669,6 +676,22 @@ function planMerge(mine, theirs, base, opts = {}) {
             } }];
         });
         ctx.maps.links = mergeAssignIds('links', mineL, theirsL, matches.links);
+    }
+
+    // Security zones (v22): by their device and name, the devices mapped now.
+    // An id match on another device, or under another name, is another zone.
+    {
+        const mineL = mgList(M.doc, 'zones'), theirsL = mgList(T.doc, 'zones');
+        const key = (device, name) => `${device}\u0000${mgLower(name)}`;
+        matches.zones = mergeMatchKind('zones', ctx, (claimed) => {
+            const pool = mineL.filter((m) => !claimed.has(m));
+            const byKey = new Map();
+            pool.forEach((m) => { const k = key(m.device, m.name); const a = byKey.get(k) || []; a.push(m); byKey.set(k, a); });
+            const idF = mgIdFinder(ctx, 'zones', pool, M.raw.zones, T.raw.zones,
+                (m, t) => m.device !== mgRef(ctx, 'nodes', t.device) || mgLower(m.name) !== mgLower(t.name));
+            return [idF, { by: 'name', find: (t) => byKey.get(key(mgRef(ctx, 'nodes', t.device), t.name)) || [] }];
+        });
+        ctx.maps.zones = mergeAssignIds('zones', mineL, theirsL, matches.zones);
     }
 
     // Notes: by text and what they point at.
