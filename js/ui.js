@@ -183,7 +183,7 @@ function pressNode(event, node) {
     // group's node expands the group, and selects nothing; a drag
     // moves it (js/groupmap.js, "Hosts on the map").
     if (!event.button && isHostFolded(node.id)) armHostFoldTap(event, node.id);
-    else if (!ofSet) select(node.id, 'node');
+    else if (!ofSet) { select(node.id, 'node'); showEditorForMapPick(); }
 }
 
 const paletteContainer = document.getElementById('nodePalette');
@@ -1234,7 +1234,7 @@ function drawCanvas() {
         }
         line.addEventListener('mousedown', (event) => {
             event.stopPropagation();
-            if (addsToSelection(event) || selectMoreTap(event)) toggleSelected('link', link.id); else select(link.id, 'link');
+            if (addsToSelection(event) || selectMoreTap(event)) toggleSelected('link', link.id); else { select(link.id, 'link'); showEditorForMapPick(); }
         });
         if (qm && !qm.links.has(link.id)) line.classList.add('q-dim');
         // A back-up way out (link.uplink): broken long, whatever it is made of.
@@ -1349,7 +1349,7 @@ function drawCanvas() {
             chip.appendChild(title);
             chip.addEventListener('mousedown', (event) => {
                 event.stopPropagation();
-                if (addsToSelection(event) || selectMoreTap(event)) toggleSelected('link', link.id); else select(link.id, 'link');
+                if (addsToSelection(event) || selectMoreTap(event)) toggleSelected('link', link.id); else { select(link.id, 'link'); showEditorForMapPick(); }
             });
             lLinks.appendChild(chip);
         }
@@ -3174,27 +3174,66 @@ function focusOnMap(target) {
 // Blocks) over the selection's panels. With nothing selected both share the
 // rail, as they always did. With something selected the library folds into
 // one row (#libWrapRow) and the panels take the whole rail: a device's
-// settings, its diagnostics, the subnets. A click on empty map clears the
-// selection and so brings the library back. A click on the row keeps the
-// library open whatever is selected, until the row is clicked again; that
-// choice is kept in this browser. A device just added by a click on the
-// palette holds the library open too, while it is the selection (one click
-// after another builds a network): a press on the map, another selection or
-// a click on the row lets it fold as usual. Not kept.
+// settings, its diagnostics. A panel about the whole network (Subnets,
+// Groups, Wi-Fi, Providers, Watched, Findings, Problems, the visit's report)
+// needs no palette, so it has the whole rail whether or not something is
+// selected: a line there that selects a device does not fold the library
+// under the pointer. A click on empty map clears the selection and so brings
+// the library back (on the selection's own tabs).
+// The row's click shows the library once: until the selection changes, or
+// the row is clicked again. Nothing is kept. Its 📌 (#libPinBtn) keeps the
+// library open whatever is selected, until it is clicked again; that choice
+// is kept in this browser. A device just added by a click on the palette
+// holds the library open too, while it is the selection (one click after
+// another builds a network): a press on the map, another selection or a
+// click on the row lets it fold as usual. Not kept. 1, 2 and 3 show the
+// library once as well, so the tab they pick is never a folded one.
 const LIB_PIN_KEY = 'topo-lib-open';
 let _libPinned = (() => { try { return localStorage.getItem(LIB_PIN_KEY) === '1'; } catch (e) { return false; } })();
 const libraryPinned = () => _libPinned;
 let _libHeldFor = null, _railWrapDrawn = false;
+// "Shown once": the selection it was shown for (selectionKey), or null.
+let _libOnceFor = null;
+const selectionKey = () => [...state.selection].map((e) => `${e.type}:${e.id}`).sort().join('|');
+const libraryShownOnce = () => _libOnceFor !== null && _libOnceFor === selectionKey();
+// The panel tabs about the whole network, not about the selection.
+const NETWORK_TABS = ['networks', 'groups', 'wifi', 'providers', 'watch', 'findings', 'incidents', 'visit'];
+function activeConfigTab() {
+    const tab = document.querySelector('.cfg-tab[aria-selected="true"]');
+    return tab ? tab.dataset.cfgtab : 'config';
+}
+const networkTabShown = () => NETWORK_TABS.includes(activeConfigTab());
 function holdLibraryFor(id) { _libHeldFor = id || null; updateRailWrap(); }
 function libraryRowClicked() {
     if (_libHeldFor && !_libPinned) { holdLibraryFor(null); return; }
-    setLibraryPinned(!_libPinned);
+    const rail = document.querySelector('.topo-rail');
+    if (rail && rail.classList.contains('lib-wrapped')) { showLibraryOnce(); return; }
+    _libOnceFor = null;
+    if (_libPinned) { setLibraryPinned(false); return; }
+    updateRailWrap();
+}
+// Unfold the library until the selection changes (the row's click, 1/2/3).
+function showLibraryOnce() {
+    const rail = document.querySelector('.topo-rail');
+    if (!rail || !rail.classList.contains('lib-wrapped')) return;
+    _libOnceFor = selectionKey();
+    updateRailWrap();
 }
 document.getElementById('networkCanvas').addEventListener('pointerdown', () => { if (_libHeldFor) holdLibraryFor(null); }, true);
 function setLibraryPinned(on) {
     _libPinned = !!on;
+    if (!_libPinned) _libOnceFor = null;
     try { if (_libPinned) localStorage.setItem(LIB_PIN_KEY, '1'); else localStorage.removeItem(LIB_PIN_KEY); } catch (e) { /* private mode */ }
     updateRailWrap();
+}
+// A device or cable picked on the map while a panel about the whole network
+// is up: the panel turns to its editor (Configuration), since that is what a
+// pick on the map is for. A pick from inside the panel (a Findings line,
+// Select members) keeps the panel; it never comes through here. The
+// visit's report keeps its tab (provider mode, js/providermode.js).
+function showEditorForMapPick() {
+    const tab = activeConfigTab();
+    if (tab !== 'visit' && NETWORK_TABS.includes(tab)) showConfigTab('config');
 }
 function updateRailWrap() {
     const rail = document.querySelector('.topo-rail');
@@ -3203,21 +3242,30 @@ function updateRailWrap() {
     // On a phone, js/mobile.js holds it open while the drawer stays open after
     // a palette add, so the next tap still finds the palette.
     if (_libHeldFor && !(state.selection.size === 1 && state.selectedId === _libHeldFor)) _libHeldFor = null;
+    if (_libOnceFor !== null && !libraryShownOnce()) _libOnceFor = null;
     const held = !!_libHeldFor || (typeof window.phoneLibraryHeld === 'function' && window.phoneLibraryHeld());
     // A provider's drawer (js/providermode.js) opens on the report's tab:
     // the library folded there too, its row a tap away.
     const provider = document.body.classList.contains('provider-mode') && mqMatches(DRAWER_MQ);
-    const wrapped = (state.selection.size > 0 || provider) && !_libPinned && !held;
+    const once = _libOnceFor !== null;
+    const wrapped = (state.selection.size > 0 || provider || networkTabShown()) && !_libPinned && !held && !once;
     // The change is played (railFoldStart, js/motion.js), not the first drawing.
     const playing = _railWrapDrawn && wrapped !== rail.classList.contains('lib-wrapped') ? railFoldStart(rail) : null;
     _railWrapDrawn = true;
     rail.classList.toggle('lib-wrapped', wrapped);
-    row.classList.toggle('hidden', !wrapped && !_libPinned && !_libHeldFor);
+    const rowShown = wrapped || _libPinned || !!_libHeldFor || once;
+    row.classList.toggle('hidden', !rowShown);
+    const pin = document.getElementById('libPinBtn');
+    if (pin) {
+        pin.classList.toggle('hidden', !rowShown);
+        pin.setAttribute('aria-pressed', _libPinned ? 'true' : 'false');
+        pin.title = t(_libPinned ? 'Kept open: click to let it fold again' : 'Keep the library open, whatever is selected');
+    }
     row.setAttribute('aria-expanded', wrapped ? 'false' : 'true');
     const caret = row.querySelector('.lw-caret'), hint = row.querySelector('.lw-hint');
     if (caret) caret.textContent = wrapped ? '▸' : '▾';
-    if (hint) hint.textContent = t(wrapped ? 'Keep open' : 'Fold');
-    row.title = t(wrapped ? 'Show the library and keep it open' : 'Fold the library while something is selected');
+    if (hint) hint.textContent = t(wrapped ? 'Show' : 'Fold');
+    row.title = t(wrapped ? 'Show the library until the selection changes' : 'Fold the library');
     // "Something missing? Try another mode" (the reduced views' only way to
     // another mode) lives under the palette; folded away with it, it waits
     // at the foot of the selection's panel instead.
