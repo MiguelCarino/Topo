@@ -10,7 +10,8 @@
 //      half of the rail that scrolls on its own;
 //   2. with the library folded (something selected), the panel takes the
 //      rest of the rail and still scrolls on its own;
-//   3. the panel tabs are not sticky, the port list keeps its 320px box, and
+//   3. the panel tabs stay at the top of their own panel (sticky in
+//      .rail-props, not under a drawer header), the port list keeps its 320px box, and
 //      the drawer's Controls header (with its ✕) is not shown;
 //   4. a palette click adds the device where it always did, connected to the
 //      selection, and Note opens its editor (the phone's paths are not taken);
@@ -46,7 +47,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
 
     // ---- 3. The phone's rules stay off ----
     const tabs = props.querySelector('.cfg-tabs');
-    ok('the panel tabs are not sticky', cs(tabs).position === 'static', cs(tabs).position);
+    ok('the panel tabs stick to the top of their own panel, not under a header', cs(tabs).position === 'sticky' && cs(tabs).top === '-16px', cs(tabs).position + ' ' + cs(tabs).top);
     const cnt = el('portCountInput');
     if (cnt) { cnt.value = '48'; cnt.dispatchEvent(new Event('input', { bubbles: true })); }
     if (el('portCountInput')) el('portCountInput').blur();
