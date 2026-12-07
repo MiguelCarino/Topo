@@ -353,7 +353,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     renderCanvasOnly(); fitToView(); applyArrivalFocus();
     ok('a printed label opens the card that holds the device', state.libraryId === 'card1' && state.nodes.some((n) => n.id === 'pc1'), state.libraryId);
     ok('and selects that device (the tag in any case)', state.selectedId === 'pc1' && state.selectedType === 'node');
-    ok('centred on the map', (() => { const r = el('networkCanvas').getBoundingClientRect(); return Math.abs(state.camera.x + getNode('pc1').x * state.camera.zoom - r.width / 2) < 1; })());
+    // In the map's view (mapViewport): the whole canvas, or on a tablet with
+    // the drawer open the part beside it (js/rail.js railInset).
+    ok('centred on the map', (() => { const v = mapViewport(); return Math.abs(state.camera.x + getNode('pc1').x * state.camera.zoom - (v.left + v.width / 2)) < 1; })(), JSON.stringify(mapViewport()));
     ok('the tag leaves the address bar', location.hash === '');
     ok('nothing was asked', !asked.length, asked.map((a) => a.kind).join(','));
     select(null, null);
