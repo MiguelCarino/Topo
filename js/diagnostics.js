@@ -858,7 +858,10 @@ function isGatewayOf(client, possibleGateway) {
 // keeps the domain to the links whose both ends let that VLAN through
 // (endPassesVlan: an end with nothing recorded lets every VLAN through, so a
 // file with no VLAN facts walks as before); left out or null, every link.
-function reachL2Domain(originId, vlan, ends) {
+// originOk (a zone firewall's walk, reachWalk): a test each of the origin's
+// own links must pass, so the fabric behind a zone it may not enter is left
+// out.
+function reachL2Domain(originId, vlan, ends, originOk) {
     const nodes = new Set([originId]), links = new Set(), l2Queue = [originId], l2Processed = new Set();
     while (l2Queue.length) {
         const currentId = l2Queue.shift();
@@ -869,6 +872,7 @@ function reachL2Domain(originId, vlan, ends) {
             const nextId = link.source === currentId ? link.target : link.source, nextNode = getNode(nextId);
             // A retired switch is still drawn, but forwards nothing.
             if (!nextNode || isRetired(nextNode)) continue;
+            if (originOk && currentId === originId && !originOk(link)) continue;
 
             // A VPN tunnel is a routed overlay (reachWalk's VPN block), never
             // L2 adjacency, even when it ends on a managed switch.
@@ -901,9 +905,41 @@ function hostRoutesFor(guest, host, link) {
 // vlanAware: the Trace's VLAN tick (calculateReachability opts.vlan). The
 // findings' walks (reachContext) never set it, so the gateway and DNS checks
 // stay VLAN-blind and a VLAN break is told once, by vlan-path.
-function reachAccumulator(seedIds, vlanAware) {
+// zones (calculateReachability opts.zones): the security zones' rules are
+// obeyed at each zone firewall, for traffic on that port ('' : any). The
+// findings' walks leave it off.
+function reachAccumulator(seedIds, vlanAware, zones) {
+    const zoneOn = !!zones && Array.isArray(state.zones) && state.zones.length > 0;
     return { reachableNodes: new Set(seedIds), reachableLinks: new Set(), processedMode: {}, natCache: {},
-        vlanAware: !!vlanAware, l2Cache: vlanAware ? new Map() : null, ends: vlanAware ? new Map() : null };
+        vlanAware: !!vlanAware, l2Cache: vlanAware ? new Map() : null, ends: vlanAware ? new Map() : null,
+        zoneOn, zonePort: zoneOn ? zones.port || undefined : undefined,
+        fwIds: zoneOn ? new Set(state.zones.map((z) => z.device)) : null, zoneBlocks: [],
+        // Zone firewalls refused traffic to themselves (a rule to 'self'),
+        // and those let in by some way: a refused one is walked through for
+        // what lies beyond it, but is not itself reached (reachabilityWalk).
+        selfRefused: new Set(), selfOk: new Set() };
+}
+
+// ---- Security zones in the walk (document v22, docs/security-zones-plan.md) ----
+// A zone firewall passes traffic by the zone it came in on and the zone it
+// would leave by (zoneConnection, js/model.js). The walk knows the way in:
+// each queue entry carries viaIface, the interface it reached the device on.
+// A cable end bound to no interface is in no zone (REACH_UNBOUND), so it errs
+// toward "does not reach", as an unzoned interface does.
+const REACH_UNBOUND = '\u0000unbound';
+// The interface of a device on a subnet ('10.0.0.0/8'), or null.
+function ifaceOnNet(node, networkStr) {
+    for (const i of (node && node.interfaces) || []) {
+        const p = parseValidCIDR(i.ip);
+        if (p && p.networkStr === networkStr) return i.id;
+    }
+    return null;
+}
+// The interface a device is reached on through a link it is at the end of,
+// on a subnet: the link's own end, else the device's interface on it.
+function reachIfaceAt(device, link, networkStr) {
+    const own = link && (link.source === device.id || link.target === device.id) ? ifaceIdOn(link, device.id) : null;
+    return own || ifaceOnNet(device, networkStr) || REACH_UNBOUND;
 }
 
 // ---- The VLAN-aware Trace (docs/BACKLOG.md feature 4, stage 3) ----
@@ -1048,7 +1084,7 @@ function reachWalk(queue, acc, handedOn) {
     const push = handedOn ? (entry) => handedOn.push(entry) : (entry) => queue.push(entry);
 
     while (queue.length) {
-        const { id: currentId, viaNet } = queue.shift();
+        const { id: currentId, viaNet, viaIface } = queue.shift();
         const currentNode = getNode(currentId);
         // Retired: off the network. Walked from, it reaches nothing but
         // itself; it is never reached (the neighbour tests below), so no path
@@ -1063,19 +1099,52 @@ function reachWalk(queue, acc, handedOn) {
         const enteredOutside = ni.nat && viaNet && (viaNet === '__cloud__' || ni.outside.has(viaNet));
         const blockInside = enteredOutside && ni.inside.size > 0;
         const mode = blockInside ? 'blocked' : 'full';
-        if (processedMode[currentId] === 'full') continue;
-        if (processedMode[currentId] === 'blocked' && mode !== 'full') continue;
-        processedMode[currentId] = mode;
+        // A zone firewall: what it passes depends on the zone it was entered
+        // by (from the start, the firewall itself), so it is expanded once per
+        // zone it is entered by. Each way out is asked (fwPass), once per
+        // interface; the fabric behind one it may not use is left out.
+        const fw = acc.zoneOn && acc.fwIds.has(currentId);
+        // The way in: the interface it was reached on; none named, at the
+        // start (the firewall itself) or an unknown end.
+        const inIface = fw ? (viaIface !== undefined ? viaIface : (viaNet === null || viaNet === undefined ? null : REACH_UNBOUND)) : null;
+        const inZone = fw ? (inIface === null ? 'self' : (zoneOfIface(currentNode, inIface) || { id: 'none' }).id) : null;
+        const procKey = fw ? `${currentId}\u0000${inZone}` : currentId;
+        if (processedMode[procKey] === 'full') continue;
+        if (processedMode[procKey] === 'blocked' && mode !== 'full') continue;
+        processedMode[procKey] = mode;
+        const fwVerdicts = fw ? new Map() : null;
+        const fwPass = (outIface) => {
+            const k = outIface || REACH_UNBOUND;
+            if (!fwVerdicts.has(k)) fwVerdicts.set(k, zoneConnection(currentNode, inIface, k, acc.zonePort));
+            return fwVerdicts.get(k);
+        };
+        // A cable of the firewall's own that it may not send on: the fabric
+        // behind it is left out, and the refusal kept (once per cable).
+        const refused = fw ? new Set() : null;
+        const originOk = fw ? (link) => {
+            if (isOffNetMedium(link.medium)) return true;
+            const out = ifaceIdOn(link, currentId), v = fwPass(out);
+            if (!v.allow && !refused.has(link.id)) {
+                refused.add(link.id);
+                acc.zoneBlocks.push({ fw: currentId, in: inIface, out: out || null, verdict: v, nodeId: link.source === currentId ? link.target : link.source });
+            }
+            return v.allow;
+        } : null;
+        const fwDoms = fw ? new Map() : null;
+        const domain = (v) => {
+            if (fw) { if (!fwDoms.has(v)) fwDoms.set(v, reachL2Domain(currentId, v === undefined ? undefined : v, acc.ends, originOk)); return fwDoms.get(v); }
+            return reachL2DomainCached(acc, currentId, v);
+        };
 
         // With the VLAN tick, the domains of the VLANs this entry walks, and
         // each candidate device with the VLANs (and the link) it was found on.
         const vlans = acc.vlanAware ? reachVlansOf(currentNode, viaNet) : null;
         let l2;
-        if (!vlans) l2 = reachL2Domain(currentId);
-        else if (vlans.length === 1) l2 = reachL2DomainCached(acc, currentId, vlans[0]);
+        if (!vlans) l2 = fw ? domain(undefined) : reachL2Domain(currentId);
+        else if (vlans.length === 1) l2 = domain(vlans[0]);
         else {
             l2 = { nodes: new Set(), links: new Set() };
-            vlans.forEach((v) => { const d = reachL2DomainCached(acc, currentId, v); d.nodes.forEach((n) => l2.nodes.add(n)); d.links.forEach((n) => l2.links.add(n)); });
+            vlans.forEach((v) => { const d = domain(v); d.nodes.forEach((n) => l2.nodes.add(n)); d.links.forEach((n) => l2.links.add(n)); });
         }
         // Frames cross every switch/AP in the fabric, so its links light; but
         // a switch/AP with a management address is a host only on that
@@ -1087,7 +1156,7 @@ function reachWalk(queue, acc, handedOn) {
             const member = id === currentId ? null : getNode(id);
             if (member && isL2Forwarder(member) && !isDumbDevice(member)) {
                 const shared = vlans
-                    ? vlanSubnetOn(currentNode, member, new Set(vlans.filter((v) => reachL2DomainCached(acc, currentId, v).nodes.has(id))), walkerRoutes)
+                    ? vlanSubnetOn(currentNode, member, new Set(vlans.filter((v) => domain(v).nodes.has(id))), walkerRoutes)
                     : sharedSubnetOf(currentNode, member);
                 if (!shared || (blockInside && ni.inside.has(shared))) return;
             }
@@ -1101,7 +1170,7 @@ function reachWalk(queue, acc, handedOn) {
         // link per VLAN it was found on.
         const candidateVlans = vlans ? new Map() : null;
         (vlans || [undefined]).forEach((v) => {
-            const dom = vlans ? reachL2DomainCached(acc, currentId, v) : l2;
+            const dom = vlans ? domain(v) : l2;
             dom.nodes.forEach((l2id) => {
                 linksAtNode(l2id).forEach((link) => {
                     const neighborId = link.source === l2id ? link.target : link.source, neighbor = getNode(neighborId);
@@ -1135,7 +1204,19 @@ function reachWalk(queue, acc, handedOn) {
             }
             if (blockInside && ni.inside.has(shared)) return; // NAT hides this inside subnet from the WAN side
 
-            reachableNodes.add(deviceId);
+            // A zone firewall's way out toward the device (by the link when
+            // it is the firewall's own, else its interface on the subnet).
+            if (fw) {
+                const out = link && (link.source === currentId || link.target === currentId) ? ifaceIdOn(link, currentId) : ifaceOnNet(currentNode, shared);
+                const v = fwPass(out);
+                if (!v.allow) { acc.zoneBlocks.push({ fw: currentId, in: inIface, out: out || null, verdict: v, nodeId: deviceId }); return; }
+            }
+            // Reached on a zone firewall itself: its rule to 'self' decides
+            // whether the device is reached; traffic through it goes on.
+            const deviceIn = acc.zoneOn && acc.fwIds.has(deviceId) ? reachIfaceAt(device, link, shared) : undefined;
+            const toSelf = deviceIn !== undefined ? zoneConnection(device, deviceIn, null, acc.zonePort) : null;
+            if (toSelf && !toSelf.allow) { acc.zoneBlocks.push({ fw: deviceId, in: deviceIn, out: null, verdict: toSelf, nodeId: deviceId }); acc.selfRefused.add(deviceId); }
+            else { reachableNodes.add(deviceId); if (toSelf) acc.selfOk.add(deviceId); }
             if (link) reachableLinks.add(link.id);
 
             // The gateway test parses addresses, so it is only asked when its
@@ -1145,7 +1226,7 @@ function reachWalk(queue, acc, handedOn) {
             const onward = deviceCanRoute
                 ? (currentCanRoute || isGatewayOf(currentNode, device) || isGatewayOf(device, currentNode))
                 : hostRoutesFor(currentNode, device, link);
-            if (onward) push({ id: deviceId, viaNet: shared });
+            if (onward) push({ id: deviceId, viaNet: shared, viaIface: deviceIn });
         });
 
         // VPN overlay: a tunnel is a routed adjacency across the underlay. The
@@ -1155,8 +1236,12 @@ function reachWalk(queue, acc, handedOn) {
             linksAtNode(l2id).filter((l) => l.medium === 'vpn').forEach((link) => {
                 const farId = link.source === l2id ? link.target : link.source, far = getNode(farId);
                 if (!far || isRetired(far)) return;
+                if (fw && l2id === currentId) {
+                    const v = fwPass(ifaceIdOn(link, currentId));
+                    if (!v.allow) { acc.zoneBlocks.push({ fw: currentId, in: inIface, out: ifaceIdOn(link, currentId) || null, verdict: v, nodeId: farId }); return; }
+                }
                 reachableNodes.add(farId); reachableLinks.add(link.id);
-                push({ id: farId, viaNet: '__vpn__' });
+                push({ id: farId, viaNet: '__vpn__', viaIface: acc.zoneOn && acc.fwIds.has(farId) ? (ifaceIdOn(link, farId) || REACH_UNBOUND) : undefined });
             });
         });
     }
@@ -1171,10 +1256,17 @@ function reachWalk(queue, acc, handedOn) {
 // (calculateBaseReachability, reachContext) and stays VLAN-blind unless it
 // asks. -> { reachableNodes, reachableLinks, vlans }: vlans, with the tick,
 // the VLAN numbers the start walks on (the status line's "· VLAN 10").
+// opts.zones: obey the security zones (v22) at each zone firewall, for
+// opts.port. Left out, on exactly when the port is left out too (the
+// Trace); the checks, which name their port, stay zone-blind (stage 5 of
+// docs/security-zones-plan.md gives them findings of their own). The result
+// then also has zoneBlocks: each way a zone firewall refused, as
+// { fw, in, out, verdict, nodeId } (the device it kept out), for the answer's
+// reason (js/tracetarget.js).
 const traceVlanOn = () => state.settings.traceVlan !== false;
 function calculateReachability(startNodeId, opts = {}) {
     const start = getNode(startNodeId);
-    if (!start) return { reachableNodes: new Set(), reachableLinks: new Set(), vlans: [] };
+    if (!start) return { reachableNodes: new Set(), reachableLinks: new Set(), vlans: [], zoneBlocks: [] };
 
     const vlanAware = opts.vlan !== undefined ? !!opts.vlan : (opts.port === undefined && traceVlanOn());
     const heldNetVlans = reachNetVlans;
@@ -1186,14 +1278,15 @@ function calculateReachability(startNodeId, opts = {}) {
     }
 }
 function reachabilityWalk(start, startNodeId, opts, vlanAware) {
-    const acc = reachAccumulator([startNodeId], vlanAware);
+    const targetPort = opts.port !== undefined ? String(opts.port).trim() : activeTracePort();
+    const zonesOn = opts.zones !== undefined ? !!opts.zones : opts.port === undefined;
+    const acc = reachAccumulator([startNodeId], vlanAware, zonesOn ? { port: targetPort } : null);
     // The VLANs the start walks on (numbers only: blind or untagged legs name
     // none); a retired start walks nothing, so it names none.
     const vlans = vlanAware && !isDumbDevice(start) && !isRetired(start)
         ? reachVlansOf(start, null).filter((v) => typeof v === 'number').sort((a, b) => a - b) : [];
     const { reachableNodes, reachableLinks } = acc;
     const queue = [{ id: startNodeId, viaNet: null }];
-    const targetPort = opts.port !== undefined ? String(opts.port).trim() : activeTracePort();
 
     if (isDumbDevice(start) && !isRetired(start)) {
         const l2 = reachL2Domain(startNodeId);
@@ -1202,12 +1295,16 @@ function reachabilityWalk(start, startNodeId, opts, vlanAware) {
             linksAtNode(l2id).forEach((link) => {
                 const neighborId = link.source === l2id ? link.target : link.source, neighbor = getNode(neighborId);
                 if (!neighbor || isL2Forwarder(neighbor) || isRetired(neighbor)) return;
-                reachableNodes.add(neighborId); reachableLinks.add(link.id); queue.push({ id: neighborId, viaNet: null });
+                reachableNodes.add(neighborId); reachableLinks.add(link.id);
+                queue.push({ id: neighborId, viaNet: null, viaIface: acc.zoneOn && acc.fwIds.has(neighborId) ? (ifaceIdOn(link, neighborId) || REACH_UNBOUND) : undefined });
             });
         });
     }
 
     reachWalk(queue, acc, null);
+    // A zone firewall passed through, but whose rules let nothing from here
+    // reach it (a rule to 'self'), is not reached itself.
+    acc.selfRefused.forEach((id) => { if (id !== startNodeId && !acc.selfOk.has(id)) reachableNodes.delete(id); });
 
     // Port Filtering pass on final reachable nodes AND links
     if (targetPort !== '') {
@@ -1228,10 +1325,10 @@ function reachabilityWalk(start, startNodeId, opts, vlanAware) {
                 filteredLinks.add(linkId);
             }
         });
-        return { reachableNodes: filteredNodes, reachableLinks: filteredLinks, vlans };
+        return { reachableNodes: filteredNodes, reachableLinks: filteredLinks, vlans, zoneBlocks: acc.zoneBlocks };
     }
 
-    return { reachableNodes, reachableLinks, vlans };
+    return { reachableNodes, reachableLinks, vlans, zoneBlocks: acc.zoneBlocks };
 }
 
 // Written through t() on every draw, not by applyStaticI18n(): the text is

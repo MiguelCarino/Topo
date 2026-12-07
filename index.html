@@ -175,6 +175,8 @@
                     <button id="historyBtn" data-adv class="cs-menu-item" role="menuitem">🕘 History…</button>
                     <!-- Address lists and what each may not reach (js/lists.js). -->
                     <button id="listsBtn" data-adv class="cs-menu-item" role="menuitem">🛡 Address lists…</button>
+                    <!-- A zone firewall's zones and the rules between them (js/zones.js). -->
+                    <button id="zonesBtn" data-adv class="cs-menu-item" role="menuitem">🧱 Security zones…</button>
                     <!-- The open network's log of merges (js/mergeapply.js): shown once it has one. -->
                     <button id="networkLogBtn" data-adv class="cs-menu-item hidden" role="menuitem">≡ Network log…</button>
                     <!-- Devices, interfaces, cables and findings as CSV / TSV, and a
@@ -569,6 +571,7 @@
                                 <div class="prop-links">
                                     <button id="bondIfaceBtn" class="link-btn hidden" data-i18n-title title="Fold every wired NIC into one bond: one MAC, one address">⇄ Bond NICs</button>
                                     <button id="addMacBtn" class="link-btn quiet" data-i18n-title title="Show the hardware address and the VLANs under each interface — paste a MAC and it is decoded">+ MAC / VLAN</button>
+                                    <button id="addZoneBtn" class="link-btn quiet hidden" aria-pressed="false" data-i18n-title title="Show the security zone of each interface: this device as a zone-based firewall">+ Zone</button>
                                     <button id="addIfaceBtn" class="link-btn">+ Add Interface</button>
                                 </div>
                             </div>
@@ -2730,6 +2733,30 @@
                     </div>
                 </div>
             </div>
+            <!-- Security zones (js/zones.js; docs/security-zones-plan.md): one card
+                 per zone firewall, its zones and their interfaces, and the rule
+                 grid between them. -->
+            <div id="zonesDialog" class="modal-scrim" hidden>
+                <div class="modal topo-paste topo-zones" role="dialog" aria-modal="true" aria-labelledby="zonesTitle">
+                    <div class="modal-head">
+                        <h2 id="zonesTitle" class="modal-title" data-i18n>Security zones</h2>
+                        <button type="button" class="modal-x" data-close data-i18n-aria-label aria-label="Close">✕</button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="ask-msg paste-blurb" data-i18n>A zone-based firewall's zones: names for some of its interfaces, and what may go from one zone to another through it. Between two zones with no rule, traffic is dropped; an interface in no zone passes nothing to or from a zone. Does A reach B? follows them. It is a record: nothing here is read from a firewall or sent to one.</p>
+                        <p id="zonesEmpty" class="dlg-dim hidden" data-i18n>No security zones yet.</p>
+                        <div id="zonesBody" class="al-body"></div>
+                        <div id="zonesAddRow" class="sz-addrow hidden">
+                            <label class="prop-lbl" for="zonesDevicePick" data-i18n>Add zones to</label>
+                            <select id="zonesDevicePick" class="select"></select>
+                            <button type="button" id="zonesAddBtn" class="btn" data-i18n>+ Add a zone</button>
+                        </div>
+                    </div>
+                    <div class="modal-foot">
+                        <button type="button" class="btn" data-close data-i18n>Close</button>
+                    </div>
+                </div>
+            </div>
             <!-- The map at an earlier time (js/history.js, D439): the saved
                  points of the open network, each drawn as it was with what
                  changed marked on it. A picture, never the network swapped. -->
@@ -3187,6 +3214,7 @@
     <script src="js/providerreport.js"></script>
     <script src="js/history.js"></script>
     <script src="js/lists.js"></script>
+    <script src="js/zones.js"></script>
     <script src="js/visits.js"></script>
     <script src="js/servercrypto.js"></script>
     <script src="js/server.js"></script>

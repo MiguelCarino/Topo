@@ -2397,6 +2397,8 @@ function renderSidebarData(node) {
 
     if (hasPortGrid(node)) renderFaceplate(node, ifCont);
 
+    // + Zone: a routing device's interfaces in security zones (js/zones.js).
+    if (window.TopoZones) TopoZones.syncHeader(node);
     // The bond button only makes sense with two wired NICs to fold together.
     const bondBtn = document.getElementById('bondIfaceBtn');
     if (bondBtn) {
@@ -2551,6 +2553,9 @@ function renderSidebarData(node) {
                 && (node.macOpen || asVlan(iface.vlan) !== undefined || asVlanList(iface.tagged) !== undefined)) {
                 ifCont.appendChild(vlanLine = renderIfaceVlanLine(node, iface));
             }
+            // Its security zone, on a routing device (js/zones.js).
+            const zoneLine = window.TopoZones ? TopoZones.ifaceLine(node, iface) : null;
+            if (zoneLine) ifCont.appendChild(zoneLine);
 
             // What the radio is (iface.radio, js/wifi.js): folded to one line
             // under it, since most of the time the line is all anyone needs.

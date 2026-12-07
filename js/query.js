@@ -56,8 +56,14 @@
 //                type:switch has:full lists them, trunk (a port or a wired
 //                interface with tagged VLANs, and the device holding one),
 //                poe (a port with PoE, a switch with a PoE budget, a device
-//                with a PoE draw), history (any past value
+//                with a PoE draw), zone (a zone firewall, a device in a
+//                security zone; an interface row by its own zone, so
+//                -has:zone lists a firewall's unzoned interfaces), history (any past value
 //                in this browser's address history, js/trail.js)
+//   zone:        a security zone by name (document v22): the firewall that
+//                has it, the interface in it, and the devices that lie in it
+//                (zoneRegions, js/model.js: behind its interfaces, without
+//                crossing the firewall): zone:inside
 //   was:         a value a device held at an earlier back-up or report and
 //                holds no more, from that same history: an address or a
 //                network (was:10.0.0.0/24), a MAC with any separators, or
@@ -242,12 +248,14 @@ const Q_HAS = {
     // PoE on a port, a PoE budget, or a PoE draw.
     poe: (n) => qPortIds(n).some((id) => qPortPoe(n, id)) || (hasPortGrid(n) && asPoeBudget(n.poeBudget) !== undefined)
         || (canDrawPoe(n.type) && asPoeDraw(n.poeDraw) !== undefined),
+    // A zone firewall, or a device lying in one of its zones (v22).
+    zone: (n) => isZoneFirewall(n) || zonesHolding(n).length > 0,
     // Any past value in this browser's trail (js/trail.js): browser-local.
     history: (n) => qHasHistory(n)
 };
 // has: values that read this browser's trail, never the document.
 const Q_HAS_LOCAL = ['history'];
-const Q_HAS_ALIAS = { findings: 'finding', problem: 'finding', warning: 'advisory', gw: 'gateway', address: 'ip', cables: 'cable', note: 'notes', groups: 'group',
+const Q_HAS_ALIAS = { zones: 'zone', findings: 'finding', problem: 'finding', warning: 'advisory', gw: 'gateway', address: 'ip', cables: 'cable', note: 'notes', groups: 'group',
     fw: 'os', firmware: 'os', guest: 'guests', 'wi-fi': 'wifi', wireless: 'wifi', radio: 'wifi', providers: 'provider' };
 const Q_HAS_LINK = {
     finding: (l) => !!qLinkSeverity(l),
@@ -257,7 +265,9 @@ const Q_HAS_LINK = {
     provider: (l) => linkProviders(l).length > 0
 };
 // An interface row asks its own address and MAC, not its device's.
-const Q_HAS_IFACE = { ip: (n, i) => !!qAddrOf(i.ip), mac: (n, i) => hasMac(i), wifi: (n, i) => ifaceIsWireless(i), trunk: (n, i) => qIfaceTrunk(i) };
+const Q_HAS_IFACE = { ip: (n, i) => !!qAddrOf(i.ip), mac: (n, i) => hasMac(i), wifi: (n, i) => ifaceIsWireless(i), trunk: (n, i) => qIfaceTrunk(i),
+    // On a zone firewall, the interface's own zone; elsewhere, its device's.
+    zone: (n, i) => (isZoneFirewall(n) ? !!zoneOfIface(n, i.id) : zonesHolding(n).length > 0) };
 // A port row (the table's Ports tab) asks its own facts for these.
 const Q_HAS_PORT = { trunk: (p) => qPortTrunk(p.node, p.portId), poe: (p) => qPortPoe(p.node, p.portId) };
 
@@ -513,6 +523,11 @@ const Q_PREFIXES = {
                node: (n, q) => qRadios(n).some((i) => qRadioChannel(i, q.ch)),
                iface: (n, i, q) => qRadioChannel(i, q.ch),
                link: (l, q) => qLinkChannel(l, q.ch) },
+    // A security zone by name (v22): the firewall that has one, the
+    // interface in it, a device lying in it; a cable by either end.
+    zone: { node: (n, q) => zonesOn(n).some((z) => qHas(z.name, q.v)) || zonesHolding(n).some((z) => qHas(z.name, q.v)),
+            iface: (n, i, q) => { if (isZoneFirewall(n)) { const z = zoneOfIface(n, i.id); return !!z && qHas(z.name, q.v); } return zonesHolding(n).some((z) => qHas(z.name, q.v)); },
+            link: (l, q) => [l.source, l.target].some((id) => { const n = getNode(id); return !!n && (zonesOn(n).some((z) => qHas(z.name, q.v)) || zonesHolding(n).some((z) => qHas(z.name, q.v))); }) },
     // What a device had before (this browser's trail): was:192.168.1.20,
     // was:10.0.0.0/24, was:aa-bb-cc-00-11-22, was:"rack 3". Browser-local.
     was: { local: true, prep: qWasPrep, node: (n, q) => qWasNode(n, q) },

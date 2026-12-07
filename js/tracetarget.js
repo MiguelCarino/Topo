@@ -163,6 +163,32 @@ function stopNear(bId, reached) {
     }
     return null;
 }
+// A zone firewall that refused the way toward b (calculateReachability's
+// zoneBlocks; docs/security-zones-plan.md): one that kept b itself out
+// first, else one that kept out a device on a way over the cables to b, else
+// one on that way. -> the reason, naming the firewall and the zones, or null.
+function zoneReason(bId, reach, way) {
+    const blocks = reach.zoneBlocks || [];
+    if (!blocks.length) return null;
+    const on = new Set(way ? way.nodes : []);
+    const hit = blocks.find((x) => x.nodeId === bId) || blocks.find((x) => on.has(x.nodeId)) || blocks.find((x) => on.has(x.fw));
+    if (!hit) return null;
+    const fw = getNode(hit.fw), v = hit.verdict;
+    const fwName = locPlainName(fw);
+    const zoneName = (z) => (z === 'self' ? fwName : z ? zoneLabel(z) : '');
+    const portName = (id) => (id && id !== REACH_UNBOUND ? ifaceLabel(fw, id) : t('a cable bound to no port'));
+    const pair = { fw: fwName, from: zoneName(v.from), to: zoneName(v.to) };
+    let text;
+    if (v.reason === 'no-rule') text = t('{fw} drops {from} → {to}: no rule for that pair.', pair);
+    else if (v.reason === 'port') text = t('{fw} lets {from} → {to} through on {ports} only.', Object.assign({ ports: v.rule.ports }, pair));
+    else if (v.reason === 'no-return') text = t('{fw} lets {from} → {to} through one way only: the replies have no rule back.', pair);
+    else if (v.reason === 'zone-gap') {
+        const loose = v.from ? hit.out : hit.in;
+        text = t('{fw} drops it: {port} is in no security zone, so nothing passes between it and {zone}.', { fw: fwName, port: portName(loose), zone: zoneName(v.from || v.to) });
+    } else if (v.to === 'self') text = t('{fw} drops traffic from {from} to itself.', pair);
+    else text = t('{fw} drops {from} → {to}: its rule says so.', pair);
+    return { key: 'zone', text, nodeId: fw.id, zoneIds: [v.from, v.to].filter((z) => z && z !== 'self').map((z) => z.id) };
+}
 // The first reason the map records, or the words for none (D384).
 function reasonWhy(aId, bId, reach, port) {
     const a = getNode(aId), b = getNode(bId);
@@ -181,6 +207,10 @@ function reasonWhy(aId, bId, reach, port) {
             }
         }
     }
+    // A zone firewall's rules (v22), after the address lists (answer) and
+    // before the routes.
+    const zone = zoneReason(bId, reach, blind);
+    if (zone) return zone;
     const stop = stopNear(bId, reach.reachableNodes);
     const stopNode = stop ? getNode(stop) : null;
     if (!sameSubnet(a, b)) {
@@ -198,7 +228,7 @@ function reasonWhy(aId, bId, reach, port) {
 // "Does A reach B?" -> { reaches, path, line, stop, why }.
 function answer(aId, bId, port) {
     const p = String(port || '').trim();
-    const reach = calculateReachability(aId, { port: p, vlan: state.settings.traceVlan !== false });
+    const reach = calculateReachability(aId, { port: p, vlan: state.settings.traceVlan !== false, zones: true });
     // What the address lists say (js/model.js listBlockBetween, D444): the
     // cables and addresses would carry it, and a rule somebody wrote down
     // says it may not pass. Said as the reason, naming the two lists.
