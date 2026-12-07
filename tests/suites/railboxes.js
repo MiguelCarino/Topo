@@ -10,7 +10,8 @@
 //      half of the rail that scrolls on its own;
 //   2. with the library folded (something selected), the panel takes the
 //      rest of the rail and still scrolls on its own;
-//   3. the panel tabs are not sticky, the port list keeps its 320px box, and
+//   3. the panel tabs stay at the top of their own panel (sticky in
+//      .rail-props, not under a drawer header), the port list keeps its 320px box, and
 //      the drawer's Controls header (with its ✕) is not shown;
 //   4. a palette click adds the device where it always did, connected to the
 //      selection, and Note opens its editor (the phone's paths are not taken);
@@ -46,7 +47,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
 
     // ---- 3. The phone's rules stay off ----
     const tabs = props.querySelector('.cfg-tabs');
-    ok('the panel tabs are not sticky', cs(tabs).position === 'static', cs(tabs).position);
+    ok('the panel tabs stick to the top of their own panel, not under a header', cs(tabs).position === 'sticky' && cs(tabs).top === '-16px', cs(tabs).position + ' ' + cs(tabs).top);
     const cnt = el('portCountInput');
     if (cnt) { cnt.value = '48'; cnt.dispatchEvent(new Event('input', { bubbles: true })); }
     if (el('portCountInput')) el('portCountInput').blur();
@@ -85,6 +86,14 @@ window.addEventListener('load', () => { setTimeout(async () => {
     el('annEditor').innerText = 'Desk note';
     window.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     await tick();
+
+    // ---- TopoRail on the docked rail: the tab only, no drawer ----
+    TopoRail.reveal('diagnostics');
+    ok('TopoRail.reveal on a desktop changes the tab and opens no drawer', el('diagTabBtn').getAttribute('aria-selected') === 'true'
+       && !document.querySelector('.topo-ws').classList.contains('drawer-open'));
+    TopoRail.conceal();
+    ok('and conceal leaves the docked rail in sight', !document.querySelector('.topo-ws').classList.contains('drawer-open') && rail.getBoundingClientRect().width > 0);
+    el('configTabBtn').click();
 
     // ---- 5. Translated ----
     const I = window.CarinoI18N;

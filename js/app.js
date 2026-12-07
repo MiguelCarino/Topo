@@ -1163,7 +1163,7 @@ const MAP_BOTTOM_OVERLAYS = '#docBar, #handyBar, #readOnlyBanner, #storageBanner
 function mapViewport() {
     const r = document.getElementById('networkCanvas').getBoundingClientRect();
     const full = { left: 0, top: 0, width: r.width, height: r.height };
-    if (!phoneChrome() || !r.width || !r.height) return full;
+    if (!phoneChrome() || !r.width || !r.height) return railInset(full, r);   // a peek or a tablet's drawer covers the left (js/rail.js)
     // While boot is still deciding (body.chrome-pending, css/app.css) the
     // bars are hidden, and boot's first fit would frame under them. They are
     // measured as they will be: the class comes off for the measuring and
@@ -3126,9 +3126,9 @@ const SHORTCUTS = [
       run: () => { if (state.selectedType === 'node' && state.selectedId && window.TopoTraceTarget) TopoTraceTarget.armFrom(state.selectedId); } },
     { keys: ['L'], label: 'Link from the selected node', test: (e) => e.key.toLowerCase() === 'l',
       run: () => { if (state.selectedType === 'node' && state.selectedId) { state.linkSourceId = state.selectedId; renderCanvasOnly(); } } },
-    { keys: ['1'], label: 'Nodes tab', simpleLabel: 'Devices tab', test: (e) => e.key === '1', run: () => showLibraryTab('nodes') },
-    { keys: ['2'], label: 'Templates tab', simpleLabel: 'Examples tab', test: (e) => e.key === '2', run: () => showLibraryTab('templates') },
-    { keys: ['3'], label: 'Blocks tab', simpleHidden: true, test: (e) => e.key === '3', run: () => showLibraryTab('blocks') },
+    { keys: ['1'], label: 'Nodes tab', simpleLabel: 'Devices tab', test: (e) => e.key === '1', run: () => { showLibraryTab('nodes'); if (!TopoRail.openPeek('library')) showLibraryOnce(); } },
+    { keys: ['2'], label: 'Templates tab', simpleLabel: 'Examples tab', test: (e) => e.key === '2', run: () => { showLibraryTab('templates'); if (!TopoRail.openPeek('library')) showLibraryOnce(); } },
+    { keys: ['3'], label: 'Blocks tab', simpleHidden: true, test: (e) => e.key === '3', run: () => { showLibraryTab('blocks'); if (!TopoRail.openPeek('library')) showLibraryOnce(); } },
     { keys: ['/'], label: 'Search the map and table', simpleHidden: true, test: (e) => e.key === '/',
       run: () => { const f = document.getElementById('queryInput'); f.focus(); f.select(); } },
     // Locate (js/locate.js): the selected device's Locate section (in the
@@ -3136,6 +3136,18 @@ const SHORTCUTS = [
     // or with nothing selected the search box as / does.
     { keys: ['W'], label: 'Where is it plugged in?', simpleHidden: false, test: (e) => e.key.toLowerCase() === 'w',
       run: () => locateKey() },
+    // Collapse (TopoRail, js/rail.js): the docked rail to a strip and back.
+    // In the drawer's layout it is not a key's to do: the ☰ opens the drawer.
+    { keys: ['P'], label: 'Collapse or show the side panel', test: (e) => e.key.toLowerCase() === 'p' && !TopoRail.isDrawer(),
+      run: () => TopoRail.toggleCollapsed() },
+    // The peek (js/rail.js) is the first thing Esc closes; the next Esc
+    // deselects, below. Its own line, so it comes first.
+    { keys: ['Esc'], label: 'Close the panel shown over the map', test: (e) => e.key === 'Escape' && TopoRail.peeking(),
+      run: () => TopoRail.closePeek({ focus: true }) },
+    // Enter on the map (not on a button, a link or a field) edits the
+    // selection: its first field, in a peek if the rail is collapsed.
+    { keys: ['Enter'], label: 'Edit the selection', test: (e) => e.key === 'Enter' && enterEditsSelection(),
+      run: () => editSelection() },
     { keys: ['0'], label: 'Reset zoom to 1:1', test: (e) => e.key === '0',
       run: () => document.getElementById('zoomResetBtn').click() },
     { keys: ['+', '−'], label: 'Zoom in / out', test: (e) => ['+', '=', '-', '_'].includes(e.key),
@@ -3149,7 +3161,10 @@ const SHORTCUTS = [
     // devices that may be ticked out of sight, so it does nothing at all.
     // The rack view (js/rackview.js) shows one rack: the selection can hold
     // devices that are not in it, so it does nothing there either.
-    { keys: ['Del'], label: 'Delete the selection', test: (e) => (e.key === 'Delete' || e.key === 'Backspace') && !tableShown() && !rackShown(),
+    // Backspace is "back" as much as "delete": with the focus on a tab or a
+    // button in the selection's panel (the person is in the panel, not on
+    // the map) it deletes nothing. Delete, which says what it does, still does.
+    { keys: ['Del'], label: 'Delete the selection', test: (e) => (e.key === 'Delete' || (e.key === 'Backspace' && !document.activeElement?.closest?.('.rail-props'))) && !tableShown() && !rackShown(),
       run: () => deleteSelected() },
     { keys: ['Ctrl', 'A'], label: 'Select every device and cable', mod: true, test: (e) => e.key.toLowerCase() === 'a',
       run: () => selectAll() },
@@ -3163,7 +3178,8 @@ const SHORTCUTS = [
       run: () => pasteCopied() },
     { keys: ['Ctrl', 'D'], label: 'Duplicate the selected devices', mod: true, test: (e) => e.key.toLowerCase() === 'd' && selectedOf('node').length > 0 && !tableShown() && !rackShown(),
       run: () => duplicateSelection() },
-    { keys: ['Esc'], label: 'Cancel link mode / deselect', test: (e) => e.key === 'Escape',
+    // An Esc that closes an open menu (carino-ui.js) is that menu's alone.
+    { keys: ['Esc'], label: 'Cancel link mode / deselect', test: (e) => e.key === 'Escape' && !document.querySelector('.cs-menu-panel:not([hidden])'),
       // Over the landing or a dialog, Esc closes that instead (closeTopoOverlay).
       // It ends Select more too (js/ui.js): only an Esc that reached the map,
       // not one a dialog, an overlay or a field took.
@@ -3329,6 +3345,12 @@ function showConfigTab(name) {
     if (name === 'watch' && window.TopoWatch) TopoWatch.render(true);   // and the Watched tab (js/watch.js)
     if (name === 'visit' && typeof renderProviderPanel === 'function') renderProviderPanel();   // provider mode's report (js/providermode.js)
     if (name === 'incidents' && typeof renderIncidentsPanel === 'function') renderIncidentsPanel();   // the problem reports (js/incidents.js)
+    // A panel about the whole network has the whole rail (updateRailWrap,
+    // js/ui.js), and each panel starts at its top, not where the last one
+    // was scrolled to.
+    updateRailWrap();
+    const props = document.querySelector('.topo-rail .rail-props');
+    if (props && !mqMatches(DRAWER_MQ)) props.scrollTop = 0;
 }
 document.querySelectorAll('.cfg-tab').forEach((t) => { t.onclick = () => showConfigTab(t.dataset.cfgtab); });
 
@@ -3595,6 +3617,7 @@ function renderLibrary() {
 }
 
 document.getElementById('libWrapRow').onclick = () => libraryRowClicked();
+document.getElementById('libPinBtn').onclick = () => setLibraryPinned(!libraryPinned());
 updateRailWrap();
 document.getElementById('tidyBtn').onclick = () => tidyLayout();
 document.getElementById('tidyAllBtn').onclick = () => tidyLayout('all');
@@ -4267,7 +4290,9 @@ document.getElementById('reportBtn').onclick = () => {
 };
 document.getElementById('reportCancelBtn').onclick = () => closeReportDialog();
 document.getElementById('reportDialog').onclick = (e) => {
-    if (e.target.id === 'reportDialog') closeReportDialog(); // click the backdrop to dismiss
+    // Click the backdrop to dismiss, unless a header was typed: that is kept
+    // only on Download or Print, and Cancel and Esc still close.
+    if (e.target.id === 'reportDialog' && !reportHeaderEdited()) closeReportDialog();
 };
 // The dialog shows the report as it goes (refreshReportPreview, js/report.js):
 // Download saves it and closes the dialog, Print prints the preview.

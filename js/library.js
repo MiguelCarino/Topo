@@ -1222,9 +1222,7 @@ function openLanding(fromBoot) {
     document.body.classList.add('landing-open');
     // My networks is in the phone's drawer (js/mobile.js), which stays above
     // the landing: it closes, as its ✕ does.
-    const ws = document.querySelector('.topo-ws');
-    const menu = document.getElementById('handyMenu');
-    if (ws && menu && ws.classList.contains('drawer-open')) menu.click();
+    TopoRail.conceal();
     const first =document.querySelector('#landing .landing-drop-btn.primary');
     if (first) first.focus();
 }
