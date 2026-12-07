@@ -39,7 +39,7 @@ const paletteDefs = [
 ];
 
 const lTrace = document.getElementById('traceWorkspace');
-const lZones = document.getElementById('layer-zones'), lLinks = document.getElementById('layer-links'), lNodes = document.getElementById('layer-nodes'), lAnn = document.getElementById('layer-annotations'), lLabels = document.getElementById('layer-labels');
+const lSZones = document.getElementById('layer-szones'), lZones = document.getElementById('layer-zones'), lLinks = document.getElementById('layer-links'), lNodes = document.getElementById('layer-nodes'), lAnn = document.getElementById('layer-annotations'), lLabels = document.getElementById('layer-labels');
 
 // ---- A finger's press on the map's cards, heard once ----
 // Each card a finger can drag (a device, a note, a frame's tab, a collapsed
@@ -1029,7 +1029,7 @@ function drawTraceFlow(line, linkId, medium) {
 
 function drawCanvas() {
     lTrace.innerHTML = '';
-    lZones.innerHTML = ''; lLinks.innerHTML = ''; lLabels.innerHTML = ''; lNodes.innerHTML = ''; lAnn.innerHTML = '';
+    lSZones.innerHTML = ''; lZones.innerHTML = ''; lLinks.innerHTML = ''; lLabels.innerHTML = ''; lNodes.innerHTML = ''; lAnn.innerHTML = '';
     _nodeNameLabels.clear();
     state.annotations.forEach(renderAnnotation);
     renderNoteLeaders();
@@ -1143,6 +1143,9 @@ function drawCanvas() {
             zoneTagBoxes.push(tb); tagAvoid().push(tb);
         } catch (e) { /* getBBox unavailable */ }
     });
+    // 1b. Security zones (js/zonemap.js): regions, the firewall's chips, and
+    // a selected firewall's rules; their tabs join the subnet zones'.
+    if (typeof drawSecurityZones === 'function') drawSecurityZones(gv, { regions: lSZones, labels: lLabels }, tagAvoid, zoneTagBoxes);
 
     const reach = state.settings.traceMode && state.selectedId && state.selectedType === 'node' ? calculateReachability(state.selectedId) : null;
     // "What if this fails?" (js/whatif.js): asked again for the drawing as it is now.

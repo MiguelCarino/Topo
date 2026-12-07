@@ -73,6 +73,17 @@
 }
 #canvasContainer.map-ink .topo-svg .zone-tag rect { fill: color-mix(in srgb, var(--zc, #ffffff) 14%, var(--mi-bg)); fill-opacity: 1; stroke: var(--zc, #ffffff); stroke-opacity: 0.9; }
 #canvasContainer.map-ink .topo-svg .zone-tag text { fill: var(--zc, #ffffff); }
+/* Security zones (js/zonemap.js) the same way: the region a solid ring in
+   its ink, the tab and the firewall's chips in it; a port in no zone stays
+   red. */
+#canvasContainer.map-ink .topo-svg .sz-region > rect {
+    fill: color-mix(in srgb, var(--zc, #ffffff) 6%, transparent);
+    stroke: var(--zc, #ffffff); stroke-opacity: 0.7; stroke-width: 2.5;
+}
+#canvasContainer.map-ink .topo-svg :is(.sz-tag, .sz-chip:not(.sz-chip-none)) rect { fill: color-mix(in srgb, var(--zc, #ffffff) 14%, var(--mi-bg)); fill-opacity: 1; stroke: var(--zc, #ffffff); stroke-opacity: 0.9; }
+#canvasContainer.map-ink .topo-svg :is(.sz-tag, .sz-chip:not(.sz-chip-none)) text { fill: var(--zc, #ffffff); }
+#canvasContainer.map-ink .topo-svg .sz-chip-none rect { fill: color-mix(in srgb, #f87171 16%, var(--mi-bg)); stroke: #f87171; }
+#canvasContainer.map-ink .topo-svg .sz-chip-none text { fill: #fca5a5; }
 /* A sticky note stays yellow with dark writing; plain text turns white. */
 .map-ink .topo-svg #layer-annotations rect[fill="#fef9c3"] + text { fill: #1e293b; }
 .map-ink .topo-svg #layer-annotations rect[fill="transparent"] + text { fill: var(--mi-fg); }
@@ -146,6 +157,7 @@
 
 .fade-inactive { opacity: 0.25; filter: grayscale(100%); transition: opacity 0.3s, filter 0.3s; }
 .zone-bubble { transition: all 0.2s ease-out; pointer-events: none; }
+.sz-region { pointer-events: none; }
 /* Group frames (js/groupmap.js): the box lets presses through to the canvas
    (a drag on it pans, as on the zones); its tab selects and drags the group,
    and the tab's ▾ folds it. */
