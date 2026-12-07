@@ -10,8 +10,8 @@
 //      router; a VM on its host; an end device with no cable or with two;
 //      an end device whose one cable goes to another end device;
 //   4. the library is not folded by the device a click just added; a press
-//      on the map, another selection or the row folds it; Keep open still
-//      works and is still kept;
+//      on the map, another selection or the row folds it; the row shows it
+//      once, and its 📌 keeps it open, as the row used to, and is kept;
 //      "Try another mode" moves to the selection's panel while folded;
 //   5. a device added outside the view is brought into it;
 //   6. the shortcut list names key 2 as the tab is named, in every locale.
@@ -103,9 +103,13 @@ window.addEventListener('load', () => { setTimeout(async () => {
     el('libWrapRow').click(); await tick();
     ok('a click on the row folds it, and keeps nothing', folded() && !libraryPinned());
     el('libWrapRow').click(); await tick();
-    ok('the next click on the row is Keep open, as before', !folded() && libraryPinned() && localStorage.getItem(pinKey) === '1');
+    ok('the next click on the row shows it, and keeps nothing', !folded() && !libraryPinned() && localStorage.getItem(pinKey) !== '1');
     el('libWrapRow').click(); await tick();
     ok('…and the one after folds', folded() && !libraryPinned());
+    el('libPinBtn').click(); await tick();
+    ok('the 📌 is Keep open, as the row was, and it is kept', !folded() && libraryPinned() && localStorage.getItem(pinKey) === '1');
+    el('libPinBtn').click(); await tick();
+    ok('…and a second click lets it fold', folded() && !libraryPinned());
     select(null, null); await tick();
     ok('nothing selected: open, no row', !folded() && el('libWrapRow').classList.contains('hidden'));
 

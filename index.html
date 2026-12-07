@@ -221,11 +221,14 @@
                 data-i18n-title title="Collapse the panel (P)" data-i18n-aria-label aria-label="Collapse the panel"><span aria-hidden="true">«</span></button>
 
             <!-- The library folded to one row while something is selected
-                 (updateRailWrap, js/ui.js); a click keeps it open, another
-                 folds it again. -->
-            <button id="libWrapRow" type="button" class="lib-wrap-row hidden" aria-expanded="true" aria-controls="libraryTabs">
-                <span class="lw-caret" aria-hidden="true">▸</span><span class="lw-name" data-i18n>Nodes, templates and blocks</span><span class="lw-hint"></span>
-            </button>
+                 (updateRailWrap, js/ui.js); a click shows it until the
+                 selection changes, the 📌 keeps it open for good. -->
+            <div class="lib-wrap-bar">
+                <button id="libWrapRow" type="button" class="lib-wrap-row hidden" aria-expanded="true" aria-controls="libraryTabs">
+                    <span class="lw-caret" aria-hidden="true">▸</span><span class="lw-name" data-i18n>Nodes, templates and blocks</span><span class="lw-hint"></span>
+                </button>
+                <button id="libPinBtn" type="button" class="lib-pin-btn hidden" aria-pressed="false" data-i18n-aria-label aria-label="Keep open"><span aria-hidden="true">📌</span></button>
+            </div>
             <div class="lib-tabs" id="libraryTabs" role="tablist">
                 <button data-tab="nodes" class="lib-tab" role="tab">Nodes <span class="lib-key" data-adv>1</span></button>
                 <button data-tab="templates" class="lib-tab" role="tab">Templates <span class="lib-key" data-adv>2</span></button>
