@@ -16,6 +16,12 @@
    and not resized. A peek is never kept. Esc, a press on empty map, or the
    same strip icon again, or the peek's « closes it; » or P docks the rail.
 
+   The Rack and Table views start with the rail collapsed (the rack view has
+   its own selection bar and actions, and the Devices table is far wider than
+   the screen); going back to the map gives the user's own choice back. That
+   is the view's, for the visit, never kept: «, » and P act on it while the
+   view is up, and Settings' line on the user's choice.
+
    Every "show this in the panel" and every "get the drawer off the map" goes
    through these two:
      TopoRail.reveal(tab)  the panel on that tab (when given): the drawer
@@ -55,10 +61,16 @@ const TopoRail = {
     // ---- Collapse (a desktop's docked rail) ----
     _collapsed: (() => { try { return localStorage.getItem(RAIL_COLLAPSED_KEY) === '1'; } catch (e) { return false; } })(),
     _peek: false,
-    // The user's choice, whatever the layout.
+    // The Rack or Table view's own state while it is shown (true: collapsed,
+    // false: docked by », P or « there), null on the map. Never kept.
+    _viewCollapse: null,
+    _view: null,
+    // The user's choice, whatever the layout and the view.
     isCollapsed: () => TopoRail._collapsed,
+    // What is drawn: the view's state while it has one, else the user's.
+    collapsedEff: () => (TopoRail._viewCollapse !== null ? TopoRail._viewCollapse : TopoRail._collapsed),
     // The rail out of sight right now: collapsed, and docked (not a drawer).
-    collapsedNow: () => TopoRail._collapsed && !TopoRail.isDrawer(),
+    collapsedNow: () => TopoRail.collapsedEff() && !TopoRail.isDrawer(),
     // The rail shown over the map for now, collapsed underneath.
     peeking: () => TopoRail._peek && TopoRail.collapsedNow(),
     // The classes that draw it: .rail-desk while the rail is docked (the
@@ -70,32 +82,40 @@ const TopoRail = {
         if (!ws) return;
         if (TopoRail._peek && !TopoRail.collapsedNow()) TopoRail._peek = false;
         ws.classList.toggle('rail-desk', !TopoRail.isDrawer());
-        ws.classList.toggle('rail-collapsed', TopoRail._collapsed);
+        const on = TopoRail.collapsedEff();
+        ws.classList.toggle('rail-collapsed', on);
         ws.classList.toggle('rail-peek', TopoRail._peek);
         const fold = document.getElementById('railCollapseBtn'), dock = document.getElementById('railDockBtn');
-        if (fold) fold.setAttribute('aria-expanded', String(!TopoRail._collapsed));
-        if (dock) dock.setAttribute('aria-expanded', String(!TopoRail._collapsed || TopoRail._peek));
+        if (fold) fold.setAttribute('aria-expanded', String(!on));
+        if (dock) dock.setAttribute('aria-expanded', String(!on || TopoRail._peek));
         TopoRail.syncStrip();
     },
     // The map's drawing stays where it is on the screen: the canvas's left
     // edge moves by the rail's change in width, and the camera by as much the
     // other way, in the same frame. Focus that was in the rail goes to the
     // strip's », and from the » back to the «. A peek ends either way.
+    // While the Rack or Table view is up, it is that view's state that
+    // changes, unsaved; opts.user (Settings' line) is the user's choice,
+    // kept, and then drawn in the view too.
     setCollapsed(on, opts = {}) {
         on = !!on;
-        if (on === TopoRail._collapsed) {
-            if (!on || !TopoRail._peek) return;
-        }
+        const viewOwns = TopoRail._viewCollapse !== null && !opts.user;
+        const was = TopoRail.collapsedEff();
+        if (on === was && !TopoRail._peek && (viewOwns || on === TopoRail._collapsed)) return;
         const canvas = document.getElementById('networkCanvas');
         const before = canvas ? canvas.getBoundingClientRect().left : 0;
         const rail = document.querySelector('.topo-rail');
         const hadFocus = !!(rail && rail.contains(document.activeElement));
         const fromStrip = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#railStrip'));
-        TopoRail._collapsed = on;
-        TopoRail._peek = false;
-        if (opts.save !== false) {
-            try { if (on) localStorage.setItem(RAIL_COLLAPSED_KEY, '1'); else localStorage.removeItem(RAIL_COLLAPSED_KEY); } catch (e) { /* private mode */ }
+        if (viewOwns) TopoRail._viewCollapse = on;
+        else {
+            if (opts.user) TopoRail._viewCollapse = null;
+            TopoRail._collapsed = on;
+            if (opts.save !== false) {
+                try { if (on) localStorage.setItem(RAIL_COLLAPSED_KEY, '1'); else localStorage.removeItem(RAIL_COLLAPSED_KEY); } catch (e) { /* private mode */ }
+            }
         }
+        TopoRail._peek = false;
         TopoRail.sync();
         if (canvas && typeof state !== 'undefined' && state.camera) {
             const shift = before - canvas.getBoundingClientRect().left;
@@ -104,10 +124,23 @@ const TopoRail = {
         const go = on && hadFocus ? 'railDockBtn' : !on && fromStrip ? 'railCollapseBtn' : null;
         if (go && document.getElementById(go)) document.getElementById(go).focus();
         const box = document.getElementById('setRailCollapsed');
-        if (box) box.checked = on;
+        if (box) box.checked = TopoRail._collapsed;
         document.dispatchEvent(new CustomEvent('topo:railchange', { detail: { collapsed: on } }));
     },
-    toggleCollapsed: () => TopoRail.setCollapsed(!TopoRail._collapsed),
+    toggleCollapsed: () => TopoRail.setCollapsed(!TopoRail.collapsedEff()),
+
+    // ---- The view shown (applyView, js/table.js) ----
+    // Only a change of view counts: applyView runs again on every document
+    // opened, and that must not undo a » pressed in the table. The map is
+    // hidden under the Rack and Table views, so the camera is left alone: it
+    // is where it was when the map shows again with the user's choice.
+    viewShown(view) {
+        if (view === TopoRail._view) return;
+        TopoRail._view = view;
+        TopoRail._viewCollapse = view === 'rack' || view === 'table' ? true : null;
+        TopoRail._peek = false;
+        TopoRail.sync();
+    },
 
     // ---- Peek (while collapsed) ----
     // The rail over the map, on a tab when one is given ('library' for the

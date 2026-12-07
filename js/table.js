@@ -152,6 +152,8 @@ function applyView() {
     }
     // The search box counts rows over the table and devices over the map.
     if (typeof updateQueryBar === 'function') updateQueryBar();
+    // Rack and Table start with the rail collapsed (js/rail.js).
+    if (typeof TopoRail !== 'undefined') TopoRail.viewShown(shown);
 }
 
 // The Inventory tab's By switch: vendor, model or firmware.

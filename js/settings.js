@@ -273,7 +273,7 @@ function onSettingsChange(e) {
     const el = e.target;
     if (el.id === 'setProviderHover') { state.settings.providerHover = el.checked; saveSettings(); renderCanvasOnly(); }
     else if (el.id === 'setMapInk') { setMapInk(el.value); saveSettings(); }
-    else if (el.id === 'setRailCollapsed') TopoRail.setCollapsed(el.checked);
+    else if (el.id === 'setRailCollapsed') TopoRail.setCollapsed(el.checked, { user: true });
     else if (el.id === 'setSubnetZones') { state.settings.subnetZones = el.checked; saveSettings(); renderCanvasOnly(); renderNetworksPanel(true); }
     else if (el.id === 'setTrailRecording') {
         // Off is kept as false; on is the default, so the key goes.
