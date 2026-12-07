@@ -243,14 +243,21 @@ function mqMatches(q) { try { return !!(window.matchMedia && window.matchMedia(q
 // ---- The rail, opened and closed from code ----
 // In the drawer's layout (DRAWER_MQ) the rail is carino-ui.js's drawer, which
 // opens and closes only on a click of its [data-ws-toggle] (the handy bar's ☰,
-// js/mobile.js), so that aria-expanded stays in step. Every "show this in the
-// panel" and every "get the drawer off the map" goes through these two:
-//   TopoRail.reveal(tab)  the panel on that tab (when given), and the drawer
-//                         opened if the rail is one. A docked rail is always
-//                         in sight, so only the tab changes there.
+// js/mobile.js), so that aria-expanded stays in step. Wider, the rail is
+// docked beside the map, and the user may collapse it to a narrow strip
+// (« in its top corner, » on the strip, the P key, or Settings), kept for
+// this browser. Nothing on the map collapses or docks it, and resizing the
+// window leaves the choice alone: the drawer's layout ignores it, and it is
+// back when the window is wide again (docs/ui-workflow-review.md).
+// Every "show this in the panel" and every "get the drawer off the map" goes
+// through these two:
+//   TopoRail.reveal(tab)  the panel on that tab (when given), with the drawer
+//                         opened if the rail is one, or the rail docked again
+//                         if it was collapsed (until the Peek comes, that is
+//                         the user's choice from then on).
 //   TopoRail.conceal()    the drawer closed if it is open. A docked rail stays.
-// The desktop's Collapse and Peek are meant to go through the same two
-// (docs/ui-workflow-review.md, item 5).
+// TopoRail.setCollapsed(on) is the user's Collapse; the map does not move.
+const RAIL_COLLAPSED_KEY = 'topo-rail-collapsed';
 const TopoRail = {
     isDrawer: () => mqMatches(DRAWER_MQ),
     isOpen() {
@@ -263,12 +270,72 @@ const TopoRail = {
     },
     reveal(tab) {
         if (tab && typeof showConfigTab === 'function') showConfigTab(tab);
-        if (TopoRail.isDrawer() && !TopoRail.isOpen()) TopoRail._toggle();
+        if (TopoRail.isDrawer()) { if (!TopoRail.isOpen()) TopoRail._toggle(); }
+        else if (TopoRail.isCollapsed()) TopoRail.setCollapsed(false);
     },
     conceal() {
         if (TopoRail.isOpen()) TopoRail._toggle();
     },
+
+    // ---- Collapse (a desktop's docked rail) ----
+    _collapsed: (() => { try { return localStorage.getItem(RAIL_COLLAPSED_KEY) === '1'; } catch (e) { return false; } })(),
+    // The user's choice, whatever the layout.
+    isCollapsed: () => TopoRail._collapsed,
+    // The rail out of sight right now: collapsed, and docked (not a drawer).
+    collapsedNow: () => TopoRail._collapsed && !TopoRail.isDrawer(),
+    // The classes that draw it: .rail-desk while the rail is docked (the
+    // drawer's layout keeps carino-ui's rules alone), .rail-collapsed while
+    // the user has it collapsed. The buttons' words follow.
+    sync() {
+        const ws = document.querySelector('.topo-ws');
+        if (!ws) return;
+        ws.classList.toggle('rail-desk', !TopoRail.isDrawer());
+        ws.classList.toggle('rail-collapsed', TopoRail._collapsed);
+        const fold = document.getElementById('railCollapseBtn'), dock = document.getElementById('railDockBtn');
+        if (fold) fold.setAttribute('aria-expanded', String(!TopoRail._collapsed));
+        if (dock) dock.setAttribute('aria-expanded', String(!TopoRail._collapsed));
+    },
+    // The map's drawing stays where it is on the screen: the canvas's left
+    // edge moves by the rail's change in width, and the camera by as much the
+    // other way, in the same frame. Focus that was in the rail goes to the
+    // strip's », and from the » back to the «.
+    setCollapsed(on, opts = {}) {
+        on = !!on;
+        if (on === TopoRail._collapsed) return;
+        const canvas = document.getElementById('networkCanvas');
+        const before = canvas ? canvas.getBoundingClientRect().left : 0;
+        const rail = document.querySelector('.topo-rail');
+        const hadFocus = !!(rail && rail.contains(document.activeElement));
+        const fromStrip = document.activeElement && document.activeElement.id === 'railDockBtn';
+        TopoRail._collapsed = on;
+        if (opts.save !== false) {
+            try { if (on) localStorage.setItem(RAIL_COLLAPSED_KEY, '1'); else localStorage.removeItem(RAIL_COLLAPSED_KEY); } catch (e) { /* private mode */ }
+        }
+        TopoRail.sync();
+        if (canvas && typeof state !== 'undefined' && state.camera) {
+            const shift = before - canvas.getBoundingClientRect().left;
+            if (shift) { state.camera.x += shift; if (typeof applyCamera === 'function') applyCamera(); }
+        }
+        const go = on && hadFocus ? 'railDockBtn' : !on && fromStrip ? 'railCollapseBtn' : null;
+        if (go && document.getElementById(go)) document.getElementById(go).focus();
+        const box = document.getElementById('setRailCollapsed');
+        if (box) box.checked = on;
+        document.dispatchEvent(new CustomEvent('topo:railchange', { detail: { collapsed: on } }));
+    },
+    toggleCollapsed: () => TopoRail.setCollapsed(!TopoRail._collapsed),
 };
+// Drawn at once, before the first fit frames the map in the space left.
+TopoRail.sync();
+(() => {
+    const fold = document.getElementById('railCollapseBtn'), dock = document.getElementById('railDockBtn');
+    if (fold) fold.addEventListener('click', () => TopoRail.setCollapsed(true));
+    if (dock) dock.addEventListener('click', () => TopoRail.setCollapsed(false));
+    try {
+        const mq = window.matchMedia(DRAWER_MQ);
+        if (mq.addEventListener) mq.addEventListener('change', TopoRail.sync);
+        else if (mq.addListener) mq.addListener(TopoRail.sync);
+    } catch (e) { /* no matchMedia: always docked */ }
+})();
 
 // ---- Where this page lives, for links that leave it ----
 // A share link or a label's QR code points at this page when it is served
