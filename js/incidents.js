@@ -1156,11 +1156,7 @@ function startProblemPick() {
     readProblemForm();
     _pb.picking = true;
     closeProblemDialog();
-    const ws = document.querySelector('.topo-ws');
-    if (ws && ws.classList.contains('drawer-open') && mqMatches(DRAWER_MQ)) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.conceal();
     if (typeof effectiveView === 'function' && effectiveView() !== 'map' && typeof setView === 'function') setView('map');
     selectEntries([]);
     const b = problemPickBanner();
@@ -1521,25 +1517,16 @@ function problemMarkEl(x, y) {
 // The Problems tab opened (the landing card's ⚠, a suite); the Simple
 // views show their list with nothing selected.
 function openIncidentsView() {
-    const ws = document.querySelector('.topo-ws');
-    const openDrawer = () => {
-        if (ws && mqMatches(DRAWER_MQ) && !ws.classList.contains('drawer-open')) {
-            const toggle = document.querySelector('[data-ws-toggle]');
-            if (toggle) toggle.click();
-        }
-    };
     if (isReduced()) {
         selectEntries([]);
-        showConfigTab('config');
-        openDrawer();
+        TopoRail.reveal('config');
         renderIncidentsUi();
         const box = incEl('problemsSimpleAll');
         if (box && box.scrollIntoView) requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' }));
         return;
     }
     renderIncidentsPanel();
-    showConfigTab('incidents');
-    openDrawer();
+    TopoRail.reveal('incidents');
     renderIncidentsPanel();
 }
 // The landing card's line: "Open problems: 2 · newest No internet, 9 Nov

@@ -223,7 +223,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     renderCanvasOnly(); fitToView(); applyArrivalFocus();
     ok('the scan opens the network that holds the tag', state.libraryId === siteCard && !!getNode('nvr'), state.libraryId);
     ok('and selects the device on the label, centred on the map', state.selectedId === 'nvr' && state.selectedType === 'node'
-       && (() => { const r = el('networkCanvas').getBoundingClientRect(); return Math.abs(state.camera.x + getNode('nvr').x * state.camera.zoom - r.width / 2) < 1; })());
+       // In the map's view (mapViewport): the whole canvas, or on a tablet with
+       // the drawer open the part beside it (js/rail.js railInset).
+       && (() => { const v = mapViewport(); return Math.abs(state.camera.x + getNode('nvr').x * state.camera.zoom - (v.left + v.width / 2)) < 1; })());
     ok('without asking anything, and the tag leaves the address bar', !asked.length && location.hash === '', asked.map((a) => a.kind).join(','));
   } catch (e) {
     ok('the suite ran to the end', false, String(e && e.stack || e).slice(0, 400));

@@ -175,11 +175,7 @@ function openRackView(id) {
     if (!isRackGroup(rack) || isReduced()) return false;
     _rv.rackId = rack.id;
     // On a phone the rail is a drawer over the pane: shut, so the rack shows.
-    const ws = document.querySelector('.topo-ws');
-    if (ws && ws.classList.contains('drawer-open') && mqMatches(DRAWER_MQ)) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.conceal();
     setView('rack');
     renderRackView(true);
     // The device selected on the map is shown where it sits in the rack.
@@ -1414,6 +1410,17 @@ function rvPlaceFlags() {
     });
 }
 
+// The pointer as isPointInStroke takes it, in the drawing's own units. An
+// SVGPoint, not a DOMPoint: Chromium (131, so WebView2 too) refuses a
+// DOMPoint there ("parameter 1 is not of type 'SVGPoint'"), Firefox and
+// WebKit take either. null where the drawing has no SVGPoint to give.
+function rvStrokePoint(svg, e) {
+    if (typeof svg.createSVGPoint !== 'function') return null;
+    const r = svg.getBoundingClientRect();
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX - r.left; pt.y = e.clientY - r.top;
+    return pt;
+}
 // Pointed at: a line or a flag (its key) or a device (its id). Its lines are
 // lit and their flags show, the devices at their ends are marked, the rest
 // step back. Classes only: nothing is rebuilt under the pointer. null lets go.
@@ -1462,9 +1469,9 @@ function rvHotOf(target, e) {
 // the one it landed on.
 function rvNearestHit(hit, e) {
     const svg = hit.ownerSVGElement;
-    if (!svg || typeof hit.isPointInStroke !== 'function' || typeof DOMPoint !== 'function' || !e || (!e.clientX && !e.clientY)) return hit;
-    const r = svg.getBoundingClientRect();
-    const pt = new DOMPoint(e.clientX - r.left, e.clientY - r.top);
+    if (!svg || typeof hit.isPointInStroke !== 'function' || !e || (!e.clientX && !e.clientY)) return hit;
+    const pt = rvStrokePoint(svg, e);
+    if (!pt) return hit;
     // The browser's own pick is looser than the stroke: a click on one of two
     // parallel tracks 4px apart could land on the other's hit stroke while
     // the point is in this one's alone. So one stroke taking it is the one,
@@ -1483,11 +1490,11 @@ function rvNearestHit(hit, e) {
 // stroke's reach). null off every line.
 function rvWireAt(e) {
     const svg = rackViewEl().querySelector('.rk-wires');
-    if (!svg || typeof DOMPoint !== 'function' || !e || (!e.clientX && !e.clientY)) return null;
+    if (!svg || !e || (!e.clientX && !e.clientY)) return null;
     const wires = [...svg.querySelectorAll('.rk-wire')];
     if (!wires.length || typeof wires[0].isPointInStroke !== 'function') return null;
-    const r = svg.getBoundingClientRect();
-    const pt = new DOMPoint(e.clientX - r.left, e.clientY - r.top);
+    const pt = rvStrokePoint(svg, e);
+    if (!pt) return null;
     for (let w = 2; w <= 6; w++) {
         const at = wires.filter((p) => { p.style.strokeWidth = w + 'px'; const yes = p.isPointInStroke(pt); p.style.strokeWidth = ''; return yes; });
         if (at.length) return at[at.length - 1].closest('.rk-cable').dataset.key || null;
@@ -1931,11 +1938,7 @@ function openCablePorts(link) {
     if (typeof showConfigTab === 'function') showConfigTab('config');
     selectEntries([{ type: 'link', id: link.id }]);
     renderRackView(true);
-    const ws = document.querySelector('.topo-ws');
-    if (ws && !ws.classList.contains('drawer-open') && mqMatches(DRAWER_MQ)) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.reveal();
     const ports = document.getElementById('linkPortProps');
     if (ports && !ports.classList.contains('hidden') && ports.scrollIntoView) ports.scrollIntoView({ block: 'nearest' });
 }
