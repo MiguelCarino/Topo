@@ -3248,7 +3248,7 @@ function updateRailWrap() {
     const playing = _railWrapDrawn && wrapped !== rail.classList.contains('lib-wrapped') ? railFoldStart(rail) : null;
     _railWrapDrawn = true;
     rail.classList.toggle('lib-wrapped', wrapped);
-    const rowShown = wrapped || _libPinned || !!_libHeldFor || once;
+    const rowShown = wrapped || _libPinned || held || once;
     row.classList.toggle('hidden', !rowShown);
     const pin = document.getElementById('libPinBtn');
     if (pin) {
