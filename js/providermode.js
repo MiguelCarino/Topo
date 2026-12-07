@@ -406,12 +406,7 @@ function renderProviderChrome() {
     syncProviderBarHeight();
 }
 function openProviderPanel() {
-    showConfigTab('visit');
-    const ws = document.querySelector('.topo-ws');
-    if (ws && mqMatches(DRAWER_MQ) && !ws.classList.contains('drawer-open')) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.reveal('visit');
     // In the drawer the tabs sit under the palette: brought into view.
     const tab = pmEl('visitTabBtn');
     if (tab && tab.scrollIntoView) requestAnimationFrame(() => tab.scrollIntoView({ block: 'start' }));
