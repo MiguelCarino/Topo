@@ -41,6 +41,11 @@ const RAIL_STRIP_ICONS = {
 };
 const TopoRail = {
     isDrawer: () => mqMatches(DRAWER_MQ),
+    // A tablet's drawer (TABLET_DRAWER_MQ): no scrim, the map beside it live.
+    isTabletDrawer: () => mqMatches(TABLET_DRAWER_MQ),
+    // Something of the rail lies over the map right now: a peek, or a
+    // tablet's open drawer, whose scrim is gone.
+    coversMap: () => TopoRail.peeking() || (TopoRail.isOpen() && TopoRail.isTabletDrawer()),
     isOpen() {
         const ws = document.querySelector('.topo-ws');
         return !!(ws && ws.classList.contains('drawer-open'));
@@ -259,20 +264,31 @@ TopoRail.sync();
     if (tabs && typeof MutationObserver === 'function') {
         new MutationObserver(() => TopoRail.syncStrip()).observe(tabs, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
     }
-    // A press on empty map closes the peek and does nothing else: it neither
-    // deselects nor pans (a mouse's; a finger's press goes on as ever).
-    let swallow = false;
+    // A press on empty map closes a peek, or a tablet's open drawer, and does
+    // nothing else: it neither deselects nor pans. The press goes no further
+    // than here: a mouse's mousedown, or a finger's touchstart (with no click
+    // or mouse events made from it), is stopped at the window.
+    let swallow = null;
     window.addEventListener('pointerdown', (e) => {
-        swallow = false;
-        if (!TopoRail.peeking() || e.target.id !== 'networkCanvas' || e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey) return;
-        TopoRail.closePeek();
-        swallow = e.pointerType === 'mouse';
+        swallow = null;
+        if (e.target.id !== 'networkCanvas' || e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey) return;
+        if (e.pointerType === 'touch' && !e.isPrimary) return;   // a second finger: a pinch
+        if (TopoRail.peeking()) TopoRail.closePeek();
+        else if (TopoRail.isOpen() && TopoRail.isTabletDrawer()) TopoRail.conceal();
+        else return;
+        swallow = e.pointerType === 'touch' ? 'touch' : 'mouse';
     }, true);
     window.addEventListener('mousedown', (e) => {
-        if (!swallow) return;
-        swallow = false;
+        if (swallow !== 'mouse') return;
+        swallow = null;
         e.stopPropagation();
     }, true);
+    window.addEventListener('touchstart', (e) => {
+        if (swallow !== 'touch') return;
+        swallow = null;
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+    }, { capture: true, passive: false });
     try {
         const mq = window.matchMedia(DRAWER_MQ);
         if (mq.addEventListener) mq.addEventListener('change', TopoRail.sync);
@@ -306,14 +322,16 @@ function editSelection() {
     if (field) field.focus();
 }
 
-// When a peek is open, the map's framing leaves out what it covers: Fit,
-// the zoom buttons and a device centred aim at the part still in sight
-// (mapViewport, js/app.js). v and r are the view and the canvas's box.
-function railPeekInset(v, r) {
-    if (!TopoRail.peeking()) return v;
+// When a peek, or a tablet's open drawer, lies over the map, the map's
+// framing leaves out what it covers: Fit, the zoom buttons and a device
+// centred or panned into view aim at the part still in sight (mapViewport,
+// js/app.js). v and r are the view and the canvas's box.
+function railInset(v, r) {
+    if (!TopoRail.coversMap()) return v;
     const rail = document.querySelector('.topo-rail');
     if (!rail) return v;
-    // Where it lies, without the slide-in's transform.
+    // Where it lies, without its slide-in's transform: a peek is placed in
+    // the workspace, the drawer is fixed to the window (no offsetParent).
     const box = rail.offsetParent ? rail.offsetParent.getBoundingClientRect().left : 0;
     const cut = box + rail.offsetLeft + rail.offsetWidth - r.left - v.left;
     if (cut <= 0 || v.width - cut < 160) return v;

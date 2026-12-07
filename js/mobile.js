@@ -371,6 +371,11 @@
     // the new device would fold the palette away from under the finger and
     // the next tap would need Keep open. It folds as usual once the drawer
     // closes.
+    // On a tablet (TABLET_DRAWER_MQ) the map beside the open drawer is in
+    // sight, so the drawer stays on the palette for the next tap and the new
+    // device is panned into the map still in sight (mapViewport leaves out
+    // the drawer). A device tapped on that map is a wish to see its card: the
+    // library is let go and the drawer brought to the panel.
     var revealOnClose = null, libHeld = false;
     window.phoneLibraryHeld = function () { return libHeld && MQ.matches && drawerOpen(); };
     function releaseLibrary() {
@@ -384,7 +389,10 @@
         if (open) libHeld = true;
         var node = spawnNode(type, { connectTo: connectTo, beside: beside });
         if (!node) return true;
-        if (open) {
+        if (open && TopoRail.isTabletDrawer()) {
+            revealOnClose = null;
+            panIntoView(node.id);
+        } else if (open) {
             revealOnClose = node.id;   // panned into view when the drawer closes
             openSelectionEditor();
         } else {
@@ -413,6 +421,14 @@
     function dropPending() { revealOnClose = null; releaseLibrary(); }
     if (MQ.addEventListener) MQ.addEventListener('change', function () { if (!MQ.matches) dropPending(); });
     else if (MQ.addListener) MQ.addListener(function () { if (!MQ.matches) dropPending(); });
+    var canvasEl = document.getElementById('networkCanvas');
+    if (canvasEl) canvasEl.addEventListener('pointerdown', function (e) {
+        if (!drawerOpen() || !TopoRail.isTabletDrawer() || e.target === canvasEl) return;
+        releaseLibrary();
+        var props = aside.querySelector('.rail-props');
+        // After the tap's own select() has drawn the card.
+        setTimeout(function () { requestAnimationFrame(function () { revealInRail(props); }); }, 0);
+    }, true);
     if (ws) new MutationObserver(function () {
         if (drawerOpen()) return;
         // Past the breakpoint (carino-ui.js closes the drawer on a widen) a

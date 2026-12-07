@@ -1163,7 +1163,7 @@ const MAP_BOTTOM_OVERLAYS = '#docBar, #handyBar, #readOnlyBanner, #storageBanner
 function mapViewport() {
     const r = document.getElementById('networkCanvas').getBoundingClientRect();
     const full = { left: 0, top: 0, width: r.width, height: r.height };
-    if (!phoneChrome() || !r.width || !r.height) return railPeekInset(full, r);   // a peek covers the left (js/rail.js)
+    if (!phoneChrome() || !r.width || !r.height) return railInset(full, r);   // a peek or a tablet's drawer covers the left (js/rail.js)
     // While boot is still deciding (body.chrome-pending, css/app.css) the
     // bars are hidden, and boot's first fit would frame under them. They are
     // measured as they will be: the class comes off for the measuring and

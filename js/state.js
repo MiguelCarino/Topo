@@ -235,6 +235,11 @@ function redrawCoalescer(draw, opts = {}) {
 // held sideways does better without.
 const DRAWER_MQ = '(max-width: 900px), (max-height: 500px) and (max-width: 932px) and (pointer: coarse)';
 const PHONE_LAYOUT_MQ = '(max-width: 640px), (max-height: 500px) and (max-width: 932px) and (pointer: coarse)';
+// TABLET_DRAWER_MQ: the drawer's layout on a tablet, 641 to 900px wide and
+// taller than a phone on its side: the open drawer leaves most of the map in
+// sight, so it has no scrim and the map beside it stays live (js/rail.js,
+// css/app.css; docs/ui-workflow-review.md, build step 6).
+const TABLET_DRAWER_MQ = '(min-width: 641px) and (max-width: 900px) and (min-height: 501px)';
 // NAV_AWAY_MQ: a touch screen in the drawer's layout, where the fleet navbar
 // waits above the top edge (js/mobile.js navReveal); a mouse keeps it pinned.
 const NAV_AWAY_MQ = '(max-width: 900px) and (pointer: coarse), (max-height: 500px) and (max-width: 932px) and (pointer: coarse)';
