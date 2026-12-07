@@ -3100,7 +3100,7 @@ function validateTopology(diag) {
 }
 
 // The tab, from the pill, the A key or a test; on a phone, in the opened
-// drawer (TopoRail, js/state.js).
+// drawer (TopoRail, js/rail.js).
 function openFindingsTab() {
     if (isReduced()) return;
     TopoRail.reveal('findings');
@@ -3180,7 +3180,7 @@ function flyToFinding(f, from, row, landed) {
 }
 
 // A on the keyboard: to the Findings tab, and from it back to Configuration.
-// A collapsed rail (TopoRail) has no tab in sight: A docks it on Findings.
+// A collapsed rail (TopoRail) has no tab in sight: A shows it on Findings.
 function toggleFindingsTab() {
     if (findingsTabShown() && !TopoRail.collapsedNow()) showConfigTab('config');
     else openFindingsTab();

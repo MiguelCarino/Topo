@@ -1,4 +1,4 @@
-// TopoRail.reveal / conceal (js/state.js): the one way code opens the panel
+// TopoRail.reveal / conceal (js/rail.js): the one way code opens the panel
 // on a tab and gets the drawer off the map (docs/ui-workflow-review.md, item
 // 5). run.sh's window is in the drawer's layout (DRAWER_MQ); the docked
 // rail's side is in railboxes.js. What is held here:
@@ -7,7 +7,7 @@
 //   2. conceal() closes it, and does nothing when it is closed;
 //   3. the callers go through it: the Findings pill's tab and a finding shown
 //      on the map, the Problems view, the drawer's ✕;
-//   4. no script but js/state.js clicks the drawer's toggle itself.
+//   4. no script but js/rail.js clicks the drawer's toggle itself.
 window.addEventListener('load', () => { setTimeout(async () => {
   const out = [];
   const ok = (n, c, e) => out.push(`${c ? 'PASS' : 'FAIL'} :: ${n}${e ? ' :: ' + e : ''}`);
@@ -49,12 +49,12 @@ window.addEventListener('load', () => { setTimeout(async () => {
     const srcs = [...document.scripts].map((s) => s.getAttribute('src')).filter((s) => s && /^js\/.+\.js$/.test(s));
     const hand = [];
     for (const src of srcs) {
-      if (src === 'js/state.js') continue;
+      if (src === 'js/rail.js') continue;
       const text = await (await fetch(src)).text();
       if (/querySelector\(\s*['"]\[data-ws-toggle\]['"]\s*\)|getElementById\(\s*['"]handyMenu['"]\s*\)[^;\n]*\.click\(|\bmenu\.click\(\)/.test(text)) hand.push(src);
     }
     ok('the scripts were read', srcs.length > 20, String(srcs.length));
-    ok('no script but js/state.js clicks the drawer\'s toggle', hand.length === 0, hand.join(', '));
+    ok('no script but js/rail.js clicks the drawer\'s toggle', hand.length === 0, hand.join(', '));
   } catch (e) {
     ok('the suite ran to its end', false, e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e));
   }

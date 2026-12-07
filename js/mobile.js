@@ -39,7 +39,7 @@
     // no Esc, so without it the only way out was the scrim's thin strip on the
     // right. Sticky at the top of the rail, which is the drawer's one
     // scroller on a phone (css/app.css). The ✕ closes it through TopoRail
-    // (js/state.js), which clicks the ☰, so aria-expanded stays in step.
+    // (js/rail.js), which clicks the ☰, so aria-expanded stays in step.
     var railHead = document.createElement('div');
     railHead.id = 'railHead';
     railHead.className = 'rail-head';

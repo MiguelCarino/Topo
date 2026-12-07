@@ -312,7 +312,7 @@ html, body { overscroll-behavior-y: none; }
    its own scrim and every tap on it landed on the scrim. */
 .topo-rail { padding: 0; gap: 0; overflow: hidden; z-index: 10; }
 @media (max-width: 900px), (max-height: 500px) and (max-width: 932px) and (pointer: coarse) { .topo-rail { z-index: 1001; } }
-/* Collapse (TopoRail, js/state.js). .rail-desk is on the workspace while the
+/* Collapse (TopoRail, js/rail.js). .rail-desk is on the workspace while the
    rail is docked, never in the drawer's layout, so none of this reaches a
    phone. The « sits in the rail's top corner, over the right end of the
    library's tabs (or its folded row), which leave it room; collapsed, the
@@ -329,7 +329,7 @@ html, body { overscroll-behavior-y: none; }
 .topo-ws.rail-desk.rail-collapsed .topo-rail { display: none; }
 .topo-ws.rail-desk.rail-collapsed .rail-strip {
     display: flex; flex-direction: column; align-items: center; flex: none;
-    width: 44px; padding-top: 2px; box-sizing: border-box;
+    width: 44px; padding-top: 2px; box-sizing: border-box; min-height: 0; max-height: 100%;
     background: var(--bg-card); border-right: 1px solid var(--border);
 }
 .rail-strip-btn {
@@ -339,6 +339,34 @@ html, body { overscroll-behavior-y: none; }
 }
 :is(.rail-collapse-btn, .rail-strip-btn):is(:hover, :focus-visible) { border-color: var(--accent); color: var(--accent); background: var(--accent-faint); outline: none; }
 @media (pointer: coarse) { .topo-ws.rail-desk .rail-collapse-btn, .rail-strip-btn { width: 44px; height: 44px; top: 0; right: 0; } }
+/* The strip's icons, one per panel tab (js/rail.js syncStrip), under the ».
+   It scrolls on a short window rather than clip the last ones. */
+.rail-strip-tabs {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%;
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+    overflow-y: auto; scrollbar-width: none; min-height: 0;
+}
+.rail-strip-tab { position: relative; font-size: 1rem; flex: none; }
+.rail-strip-tab.hidden { display: none; }
+.rail-strip-tab[aria-pressed="true"] { border-color: var(--accent-dim); background: var(--accent-faint); }
+.rail-strip-count {
+    position: absolute; top: 1px; right: 0; min-width: 14px; padding: 0 3px; border-radius: 999px;
+    font-size: 9px; font-weight: 700; line-height: 14px; text-align: center;
+    background: var(--bg-elev); color: var(--text-sec); pointer-events: none;
+}
+.rail-strip-count.warn { background: var(--accent); color: var(--bg); }
+.rail-strip-count.bad { background: var(--err); color: #fff; }
+.rail-strip-count.hidden { display: none; }
+/* Peek: the rail over the map's left edge, beside the strip. Out of the
+   workspace's flex row (absolute), so the map behind is neither resized
+   nor moved, and no scrim: the map stays live. */
+.topo-ws.rail-desk.rail-collapsed.rail-peek .topo-rail {
+    display: flex; position: absolute; top: 0; bottom: 0; left: 44px; z-index: 30;
+    box-shadow: 0 0 32px rgba(0, 0, 0, 0.5);
+    animation: rail-peek-in 140ms ease-out;
+}
+@keyframes rail-peek-in { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .topo-ws.rail-desk.rail-collapsed.rail-peek .topo-rail { animation: none; } }
 .lib-tabs { display: flex; flex-shrink: 0; border-bottom: 1px solid var(--border); }
 .rail-lib { flex: 1; min-height: 200px; overflow-y: auto; padding: 16px; border-bottom: 1px solid var(--border); }
 /* A fixed half of the rail, whatever is selected: a panel that grew and

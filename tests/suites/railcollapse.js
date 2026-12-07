@@ -1,6 +1,6 @@
 // @realtime
 // Collapse: a desktop's docked rail folded to a 44px strip and back
-// (TopoRail.setCollapsed, js/state.js; docs/ui-workflow-review.md, build
+// (TopoRail.setCollapsed, js/rail.js; docs/ui-workflow-review.md, build
 // step 3). @realtime for run-cross.mjs's window, which __viewport sizes to a
 // 1024 and a 1366 laptop; run.sh's own window is the drawer's layout.
 //   1. Docked by default: the rail, its « and no strip.
@@ -9,7 +9,8 @@
 //      less than 1px on the screen across every toggle, at both widths.
 //   3. Focus: from the « to the strip's », and back.
 //   4. Nothing on the map changes it: selecting, deselecting, a resize.
-//   5. TopoRail.reveal(tab) docks it on that tab.
+//   5. TopoRail.reveal(tab) shows it on that tab over the map (a peek,
+//      tests/suites/railpeek.js), and the choice stays collapsed.
 //   6. In the drawer's layout the choice is kept but not drawn: no strip, no
 //      «, P does nothing; wide again, it is collapsed again.
 //   7. A fresh load (a frame of the page) starts collapsed when it was left so,
@@ -78,12 +79,13 @@ window.addEventListener('load', () => { setTimeout(async () => {
       // ---- 5. reveal ----
       p0 = at('b');
       TopoRail.reveal('diagnostics'); await wait(30); p1 = at('b');
-      ok(tag + 'TopoRail.reveal(tab) docks it on that tab', shown(rail()) && el('diagTabBtn').getAttribute('aria-selected') === 'true' && !TopoRail.isCollapsed() && stored() === null);
+      ok(tag + 'TopoRail.reveal(tab) shows it over the map on that tab, still collapsed', shown(rail()) && TopoRail.peeking() && el('diagTabBtn').getAttribute('aria-selected') === 'true' && TopoRail.isCollapsed() && stored() === '1');
       ok(tag + '…and the map stays', still(p0, p1), fmt(p0, p1));
       showConfigTab('findings'); TopoRail.setCollapsed(true); await wait(30);
       document.body.focus(); key('a'); await wait(30);
-      ok(tag + 'A, with Findings the tab out of sight, docks it on Findings', shown(rail()) && findingsTabShown(), activeTab());
+      ok(tag + 'A, with Findings the tab out of sight, shows it on Findings', shown(rail()) && TopoRail.peeking() && findingsTabShown(), activeTab());
       showConfigTab('config');
+      TopoRail.setCollapsed(false); await wait(30);
     }
 
     // ---- 3b / 2b. Settings ----
