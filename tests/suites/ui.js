@@ -204,13 +204,19 @@ window.addEventListener('load', () => { setTimeout(() => {
   ok('so it does for several', rail.classList.contains('lib-wrapped'));
   ok('the row is a finger\'s height', row.getBoundingClientRect().height >= 44, String(row.getBoundingClientRect().height));
   row.click();
-  ok('a click on the row opens it and keeps it open', libraryPinned() && !rail.classList.contains('lib-wrapped') && !row.classList.contains('hidden')
+  ok('a click on the row opens it, and keeps nothing', !libraryPinned() && !rail.classList.contains('lib-wrapped') && !row.classList.contains('hidden')
      && document.querySelector('.rail-lib').offsetHeight > 0 && row.getAttribute('aria-expanded') === 'true');
+  select('sw', 'node');
+  ok('until the selection changes', rail.classList.contains('lib-wrapped'));
+  const pin = document.getElementById('libPinBtn');
+  ok('the 📌 sits beside the row', !pin.classList.contains('hidden') && pin.getAttribute('aria-pressed') === 'false');
+  pin.click();
+  ok('the 📌 opens it and keeps it open', libraryPinned() && !rail.classList.contains('lib-wrapped') && pin.getAttribute('aria-pressed') === 'true');
   select('sw', 'node'); select(null, null); select('sw', 'node');
   ok('whatever is selected after', !rail.classList.contains('lib-wrapped'));
   ok('and the choice is kept in this browser', (() => { try { return localStorage.getItem('topo-lib-open') === '1'; } catch (e) { return true; } })());
   row.click();
-  ok('another click folds it, and it behaves as before', !libraryPinned() && rail.classList.contains('lib-wrapped'));
+  ok('a click on the row (Fold) lets it fold again', !libraryPinned() && rail.classList.contains('lib-wrapped'));
   select(null, null);
   ok('a click on empty map (nothing selected) brings the library back', !rail.classList.contains('lib-wrapped') && row.classList.contains('hidden'));
   setLibraryPinned(heldPin);

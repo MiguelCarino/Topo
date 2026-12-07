@@ -312,6 +312,61 @@ html, body { overscroll-behavior-y: none; }
    its own scrim and every tap on it landed on the scrim. */
 .topo-rail { padding: 0; gap: 0; overflow: hidden; z-index: 10; }
 @media (max-width: 900px), (max-height: 500px) and (max-width: 932px) and (pointer: coarse) { .topo-rail { z-index: 1001; } }
+/* Collapse (TopoRail, js/rail.js). .rail-desk is on the workspace while the
+   rail is docked, never in the drawer's layout, so none of this reaches a
+   phone. The « sits in the rail's top corner, over the right end of the
+   library's tabs (or its folded row), which leave it room; collapsed, the
+   rail goes and a 44px strip with its » takes its place. */
+.rail-strip, .rail-collapse-btn { display: none; }
+.topo-ws.rail-desk .topo-rail { position: relative; }
+.topo-ws.rail-desk .rail-collapse-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: absolute; top: 2px; right: 2px; z-index: 7; width: 40px; height: 40px;
+    background: transparent; border: 1px solid transparent; border-radius: 8px;
+    color: var(--text-muted); font-size: 1.1rem; line-height: 1; cursor: pointer;
+}
+.topo-ws.rail-desk :is(.lib-tabs, .lib-wrap-row) { padding-right: 44px; }
+.topo-ws.rail-desk.rail-collapsed .topo-rail { display: none; }
+.topo-ws.rail-desk.rail-collapsed .rail-strip {
+    display: flex; flex-direction: column; align-items: center; flex: none;
+    width: 44px; padding-top: 2px; box-sizing: border-box; min-height: 0; max-height: 100%;
+    background: var(--bg-card); border-right: 1px solid var(--border);
+}
+.rail-strip-btn {
+    width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: 1px solid transparent; border-radius: 8px;
+    color: var(--text-muted); font-size: 1.1rem; line-height: 1; cursor: pointer;
+}
+:is(.rail-collapse-btn, .rail-strip-btn):is(:hover, :focus-visible) { border-color: var(--accent); color: var(--accent); background: var(--accent-faint); outline: none; }
+@media (pointer: coarse) { .topo-ws.rail-desk .rail-collapse-btn, .rail-strip-btn { width: 44px; height: 44px; top: 0; right: 0; } }
+/* The strip's icons, one per panel tab (js/rail.js syncStrip), under the ».
+   It scrolls on a short window rather than clip the last ones. */
+.rail-strip-tabs {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%;
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+    overflow-y: auto; scrollbar-width: none; min-height: 0;
+}
+.rail-strip-tab { position: relative; font-size: 1rem; flex: none; }
+.rail-strip-tab.hidden { display: none; }
+.rail-strip-tab[aria-pressed="true"] { border-color: var(--accent-dim); background: var(--accent-faint); }
+.rail-strip-count {
+    position: absolute; top: 1px; right: 0; min-width: 14px; padding: 0 3px; border-radius: 999px;
+    font-size: 9px; font-weight: 700; line-height: 14px; text-align: center;
+    background: var(--bg-elev); color: var(--text-sec); pointer-events: none;
+}
+.rail-strip-count.warn { background: var(--accent); color: var(--bg); }
+.rail-strip-count.bad { background: var(--err); color: #fff; }
+.rail-strip-count.hidden { display: none; }
+/* Peek: the rail over the map's left edge, beside the strip. Out of the
+   workspace's flex row (absolute), so the map behind is neither resized
+   nor moved, and no scrim: the map stays live. */
+.topo-ws.rail-desk.rail-collapsed.rail-peek .topo-rail {
+    display: flex; position: absolute; top: 0; bottom: 0; left: 44px; z-index: 30;
+    box-shadow: 0 0 32px rgba(0, 0, 0, 0.5);
+    animation: rail-peek-in 140ms ease-out;
+}
+@keyframes rail-peek-in { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .topo-ws.rail-desk.rail-collapsed.rail-peek .topo-rail { animation: none; } }
 .lib-tabs { display: flex; flex-shrink: 0; border-bottom: 1px solid var(--border); }
 .rail-lib { flex: 1; min-height: 200px; overflow-y: auto; padding: 16px; border-bottom: 1px solid var(--border); }
 /* A fixed half of the rail, whatever is selected: a panel that grew and
@@ -2523,6 +2578,13 @@ body.rack-view #conflictPill { display: none !important; }
     .ws-pane { padding: 16px; }
 }
 @media (min-width: 901px) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) and (prefers-reduced-motion: reduce) { .ws-rail { transition: none; } }
+/* A tablet's drawer (TABLET_DRAWER_MQ, js/state.js): no scrim. The map beside
+   the open drawer stays live, so a tap on another device swaps the card
+   rather than closing the drawer; a tap on empty map closes it (js/rail.js).
+   Phones, upright or on their side, keep the scrim. */
+@media (min-width: 641px) and (max-width: 900px) and (min-height: 501px) {
+    .ws.drawer-open .ws-scrim { display: none; }
+}
 /* 360px of height holds one row of bars, not three: the handy bar moves to
    the right (clear of the zoom column), and the document bar, the selection
    bar and the read-only banner take the row's left part (--handy-w is the
@@ -3095,6 +3157,17 @@ body.doc-readonly #tidyMenuBtn { opacity: 0.5; }
 .lib-wrap-row .lw-caret { width: 10px; color: var(--accent); }
 .lib-wrap-row .lw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-wrap-row .lw-hint { font-weight: 500; color: var(--text-muted); text-transform: none; letter-spacing: 0; }
+/* The row and its 📌 side by side; the 📌 is dim until it keeps the library open. */
+.lib-wrap-bar { display: flex; flex-shrink: 0; }
+.lib-wrap-bar .lib-wrap-row { flex: 1; width: auto; min-width: 0; }
+.lib-pin-btn { flex: none; width: 44px; min-height: 44px; border: 0; border-bottom: 1px solid var(--border); border-left: 1px solid var(--border);
+    background: var(--bg-elev); cursor: pointer; font-size: 14px; line-height: 1; filter: grayscale(1); opacity: 0.55; transition: 0.15s; }
+.lib-pin-btn:hover { opacity: 1; background: var(--accent-faint); }
+.lib-pin-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lib-pin-btn[aria-pressed="true"] { filter: none; opacity: 1; background: var(--accent-faint); }
+/* Desktop: the panel tabs stay at the top of their panel while it scrolls
+   (the phone's drawer has its own, under its header, below). */
+.rail-props > .cfg-tabs { position: sticky; top: -16px; z-index: 5; margin: -16px -16px 12px; padding: 4px 16px 0; background: var(--bg-card); }
 .topo-rail.lib-wrapped #libraryTabs, .topo-rail.lib-wrapped .rail-lib { display: none; }
 .topo-rail.lib-wrapped .rail-props { flex: 1; height: auto; }
 /* While the fold is played (railFoldPlay, js/motion.js) the library is still

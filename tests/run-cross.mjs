@@ -139,10 +139,11 @@ async function runSuiteOnce(browser, suite, touch, viewport, hash) {
     await page.exposeBinding('__mouse', async (_src, x, y) => { await page.mouse.move(+x, +y); });
     // window.__media(reducedMotion): 'reduce' or 'no-preference'.
     await page.exposeBinding('__media', async (_src, rm) => { await page.emulateMedia({ reducedMotion: String(rm) }); });
-    // window.__viewport(w, h): the screen grows or shrinks (a rotation, a
-    // tablet), so the page's media queries and resize handlers run for real.
-    await page.exposeBinding('__viewport', async (_src, w, h) => { await page.setViewportSize({ width: +w, height: +h }); });
   }
+  // window.__viewport(w, h): the screen grows or shrinks (a rotation, a
+  // tablet, a laptop's window), so the page's media queries and resize
+  // handlers run for real. Every suite has it; touch or not.
+  await page.exposeBinding('__viewport', async (_src, w, h) => { await page.setViewportSize({ width: +w, height: +h }); });
   try {
     // ?lang=en and #advanced for the same reasons run.sh uses them — see the note there.
     await page.goto(`http://127.0.0.1:${PORT}/${RUNFILE}?lang=en${hash}`, { waitUntil: 'load' });
