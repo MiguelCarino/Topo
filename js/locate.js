@@ -242,11 +242,7 @@ function locateShowOnMap(path = _locatePath) {
     if (!entries.length) return false;
     // On a phone the rail is a drawer over the map: shut, so the fit shows
     // (as openRackView and showFindingOnMap do).
-    const ws = document.querySelector('.topo-ws');
-    if (ws && ws.classList.contains('drawer-open') && mqMatches(DRAWER_MQ)) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.conceal();
     if (typeof effectiveView === 'function' && effectiveView() !== 'map') setView('map');
     selectEntries(entries);
     centreOnNodes(entries.filter((e) => e.type === 'node').map((e) => getNode(e.id)).filter(Boolean));
@@ -273,12 +269,7 @@ locateEl('locateBody').addEventListener('click', (e) => {
 function openLocate() {
     const node = locateNode();
     if (!node) return false;
-    if (typeof showConfigTab === 'function') showConfigTab('config');
-    const ws = document.querySelector('.topo-ws');
-    if (ws && !ws.classList.contains('drawer-open') && mqMatches(DRAWER_MQ)) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.reveal('config');
     if (isReduced()) {
         renderLocate(node);
         const p = locateEl('locateSentence');
