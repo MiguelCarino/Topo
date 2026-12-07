@@ -287,7 +287,54 @@ const templatesData = {
             // the map or both of them carry a critical "DNS server not found".
             { id: 'b11', type: 'server', name: 'Branch DNS', x: 50, y: 450, interfaces: [{ id: 'i1', name: 'eth0', ip: '10.50.10.10/24' }], gw: '10.50.10.1', dns: '1.1.1.1' }
         ],
-        links: [{ id: 'bl1', source: 'b1', target: 'b2', sourceIface: 'i1', targetIface: 'i1' }, { id: 'bl2', source: 'b2', target: 'b3', sourceIface: 'i2', targetIface: 'i1' }, { id: 'bl3', source: 'b3', target: 'b4', sourceIface: 'i2', targetIface: 'p1' }, { id: 'bl4', source: 'b3', target: 'b8', sourceIface: 'i3', targetIface: 'p1' }, { id: 'bl5', source: 'b4', target: 'b5', sourceIface: 'p2', targetIface: 'i1' }, { id: 'bl6', source: 'b4', target: 'b6', sourceIface: 'p3', targetIface: 'i1' }, { id: 'bl7', source: 'b4', target: 'b7', sourceIface: 'p4', targetIface: 'i1' }, { id: 'bl8', source: 'b8', target: 'b9', sourceIface: 'p2', targetIface: 'i1' }, { id: 'bl9', source: 'b8', target: 'b10', sourceIface: 'p3', targetIface: 'i1' }, { id: 'bl10', source: 'b4', target: 'b11', sourceIface: 'p5', targetIface: 'i1' }]
+        links: [{ id: 'bl1', source: 'b1', target: 'b2', sourceIface: 'i1', targetIface: 'i1' }, { id: 'bl2', source: 'b2', target: 'b3', sourceIface: 'i2', targetIface: 'i1' }, { id: 'bl3', source: 'b3', target: 'b4', sourceIface: 'i2', targetIface: 'p1' }, { id: 'bl4', source: 'b3', target: 'b8', sourceIface: 'i3', targetIface: 'p1' }, { id: 'bl5', source: 'b4', target: 'b5', sourceIface: 'p2', targetIface: 'i1' }, { id: 'bl6', source: 'b4', target: 'b6', sourceIface: 'p3', targetIface: 'i1' }, { id: 'bl7', source: 'b4', target: 'b7', sourceIface: 'p4', targetIface: 'i1' }, { id: 'bl8', source: 'b8', target: 'b9', sourceIface: 'p2', targetIface: 'i1' }, { id: 'bl9', source: 'b8', target: 'b10', sourceIface: 'p3', targetIface: 'i1' }, { id: 'bl10', source: 'b4', target: 'b11', sourceIface: 'p5', targetIface: 'i1' }],
+        // The Core Router keeps the card network apart (security zones, D464):
+        // staff and cardholder each reach the uplink, the ATMs on 443 only,
+        // and nothing goes between the two.
+        zones: [{ id: 'sz1', name: 'UPLINK', device: 'b3', members: ['i1'] },
+            { id: 'sz2', name: 'STAFF', device: 'b3', members: ['i2'], rules: [{ to: 'sz1', action: 'inspect' }] },
+            { id: 'sz3', name: 'CARDHOLDER', device: 'b3', members: ['i3'], rules: [{ to: 'sz1', action: 'inspect', ports: '443' }] }]
+    },
+    // The textbook IOS zone-based firewall (docs/security-zones-plan.md,
+    // stage 7): PC1-PC4 on R1's inside, three servers past R2 and R3 on its
+    // outside, and R1's security zones between them. Its regions, port chips
+    // and (R1 selected) rule arrows are on the map; Does A reach B? from a
+    // server to a PC names R1 and the pair.
+    zbf: {
+        netNames: { '10.0.0.0/8': { name: 'INSIDE LAN' }, '192.168.1.0/24': { name: 'R1-R2 serial' }, '192.168.2.0/24': { name: 'R2-R3 serial' }, '30.0.0.0/8': { name: 'OUTSIDE LAN' } },
+        nodes: [
+            { id: 'r1', type: 'router', name: 'R1', x: 520, y: 260, gw: '192.168.1.2', os: 'IOS', notes: 'Zone-based firewall: Fa0/0 in INSIDE, Serial4/0 in OUTSIDE (Export → Security zones…). INSIDE → OUTSIDE is inspected on web and DNS; OUTSIDE → INSIDE has no rule, so it is dropped.', interfaces: [{ id: 'i1', name: 'FastEthernet0/0', ip: '10.1.1.1/8' }, { id: 'i2', name: 'Serial4/0', ip: '192.168.1.1/24' }] },
+            { id: 'r2', type: 'router', name: 'R2', x: 900, y: 180, gw: '', os: 'IOS', notes: 'Transit router between the two zones.', interfaces: [{ id: 'i1', name: 'Serial4/0', ip: '192.168.1.2/24' }, { id: 'i2', name: 'Serial4/1', ip: '192.168.2.2/24' }] },
+            { id: 'r3', type: 'router', name: 'R3', x: 1280, y: 260, gw: '192.168.2.2', os: 'IOS', interfaces: [{ id: 'i1', name: 'Serial4/1', ip: '192.168.2.1/24' }, { id: 'i2', name: 'FastEthernet0/0', ip: '30.1.1.1/8' }] },
+            { id: 'sw1', type: 'switch', name: 'Switch1', x: 520, y: 480, gw: '', portCount: 8, interfaces: [] },
+            { id: 'sw2', type: 'switch', name: 'Switch2', x: 1280, y: 480, gw: '', portCount: 8, interfaces: [] },
+            { id: 'pc1', type: 'pc', name: 'PC1', x: 280, y: 720, gw: '10.1.1.1', interfaces: [{ id: 'i1', name: 'eth0', ip: '10.1.1.10/8' }] },
+            { id: 'pc2', type: 'pc', name: 'PC2', x: 440, y: 720, gw: '10.1.1.1', interfaces: [{ id: 'i1', name: 'eth0', ip: '10.1.1.11/8' }] },
+            { id: 'pc3', type: 'pc', name: 'PC3', x: 600, y: 720, gw: '10.1.1.1', interfaces: [{ id: 'i1', name: 'eth0', ip: '10.1.1.12/8' }] },
+            { id: 'pc4', type: 'pc', name: 'PC4', x: 760, y: 720, gw: '10.1.1.1', interfaces: [{ id: 'i1', name: 'eth0', ip: '10.1.1.13/8' }] },
+            { id: 's0', type: 'server', name: 'server', x: 1040, y: 720, gw: '30.1.1.1', interfaces: [{ id: 'i1', name: 'eth0', ip: '30.1.1.10/8' }] },
+            { id: 's1', type: 'server', name: 'server1', x: 1200, y: 720, gw: '30.1.1.1', interfaces: [{ id: 'i1', name: 'eth0', ip: '30.1.1.11/8' }] },
+            { id: 's2', type: 'server', name: 'server2', x: 1360, y: 720, gw: '30.1.1.1', interfaces: [{ id: 'i1', name: 'eth0', ip: '30.1.1.12/8' }] },
+            { id: 's3', type: 'server', name: 'server3', x: 1520, y: 720, gw: '30.1.1.1', interfaces: [{ id: 'i1', name: 'eth0', ip: '30.1.1.13/8' }] }
+        ],
+        links: [
+            { id: 'l_r1r2', source: 'r1', target: 'r2', sourceIface: 'i2', targetIface: 'i1', medium: 'utp', cable: { label: 'Serial4/0 - 192.168.1.0/24' } },
+            { id: 'l_r2r3', source: 'r2', target: 'r3', sourceIface: 'i2', targetIface: 'i1', medium: 'utp', cable: { label: 'Serial4/1 - 192.168.2.0/24' } },
+            { id: 'l_r1sw1', source: 'r1', target: 'sw1', sourceIface: 'i1', targetIface: 'p1' },
+            { id: 'l_r3sw2', source: 'r3', target: 'sw2', sourceIface: 'i2', targetIface: 'p1' },
+            { id: 'l_pc1', source: 'sw1', target: 'pc1', sourceIface: 'p2', targetIface: 'i1' },
+            { id: 'l_pc2', source: 'sw1', target: 'pc2', sourceIface: 'p3', targetIface: 'i1' },
+            { id: 'l_pc3', source: 'sw1', target: 'pc3', sourceIface: 'p4', targetIface: 'i1' },
+            { id: 'l_pc4', source: 'sw1', target: 'pc4', sourceIface: 'p5', targetIface: 'i1' },
+            { id: 'l_s0', source: 'sw2', target: 's0', sourceIface: 'p2', targetIface: 'i1' },
+            { id: 'l_s1', source: 'sw2', target: 's1', sourceIface: 'p3', targetIface: 'i1' },
+            { id: 'l_s2', source: 'sw2', target: 's2', sourceIface: 'p4', targetIface: 'i1' },
+            { id: 'l_s3', source: 'sw2', target: 's3', sourceIface: 'p5', targetIface: 'i1' }
+        ],
+        zones: [
+            { id: 'sz1', name: 'INSIDE', device: 'r1', members: ['i1'], rules: [{ to: 'sz2', action: 'inspect', ports: '80, 443, dns' }] },
+            { id: 'sz2', name: 'OUTSIDE', device: 'r1', members: ['i2'] }
+        ]
     },
     // Two racks in one data hall, an ops room beside it, and the web tier as
     // VMs and a container on the app servers: the sample that shows groups,
@@ -1337,12 +1384,13 @@ const TEMPLATE_META = [
     { key: 'offlineLean',     icon: '🔌', name: 'Offline · Lean',     blurb: 'One node, one site — the smallest tier', example: true },
     { key: 'offlineBalanced', icon: '🔋', name: 'Offline · Balanced', blurb: 'Second site over VPN, LTE failover — the recommended tier', example: true },
     { key: 'offlineExtended', icon: '🛰️', name: 'Offline · Extended', blurb: 'Third site, satellite path and a GPU node', example: true },
+    { key: 'zbf',        icon: '🧱', name: 'Zone-based Firewall', blurb: 'INSIDE and OUTSIDE security zones on a Cisco router', example: true },
     { key: 'showcase',   icon: '🧩', name: 'Full Showcase',   blurb: 'Every node type, medium and feature at once', last: true },
 ];
 
 const SNIPPET_META = [
     { key: 'dicom',        icon: '🩻', name: 'DICOM Imaging',   blurb: 'Modalities → PACS' },
-    { key: 'dmz',          icon: '🛡️', name: 'DMZ',             blurb: 'Firewall + two zones' },
+    { key: 'dmz',          icon: '🛡️', name: 'DMZ',             blurb: 'Firewall + security zones' },
     { key: 'dcpod',        icon: '🗄️', name: 'DC Pod',          blurb: 'L3 + servers, VM, container' },
     { key: 'webfarm',      icon: '🌐', name: 'Web Farm',        blurb: 'Load balancer + 3 servers' },
     { key: 'k8s',          icon: '☸️', name: 'Kubernetes',      blurb: 'Ingress, control plane, workers' },
@@ -1369,7 +1417,11 @@ const SNIPPETS = {
         { tid: 'sw1', type: 'switch', name: 'LAN SW', dx: -120, dy: 60, portCount: 8, interfaces: [] },
         { tid: 'sw2', type: 'switch', name: 'DMZ SW', dx: 120, dy: 60, portCount: 8, interfaces: [] },
         { tid: 'srv', type: 'server', name: 'DMZ Server', dx: 120, dy: 180, interfaces: [{ id: 'i1', name: 'eth0', ip: '10.20.10.10/24' }], gw: '10.20.10.1', ports: '80, 443' } ],
-      links: [{ s: 'fw', t: 'sw1' }, { s: 'fw', t: 'sw2' }, { s: 'sw2', t: 'srv' }] },
+      links: [{ s: 'fw', t: 'sw1' }, { s: 'fw', t: 'sw2' }, { s: 'sw2', t: 'srv' }],
+      // Its firewall's security zones (D464): out, in and the DMZ between.
+      zones: [{ id: 'sz1', name: 'OUTSIDE', device: 'fw', members: ['i1'], rules: [{ to: 'sz3', action: 'inspect', ports: '80, 443' }] },
+          { id: 'sz2', name: 'INSIDE', device: 'fw', members: ['i2'], rules: [{ to: 'sz1', action: 'inspect' }, { to: 'sz3', action: 'inspect' }] },
+          { id: 'sz3', name: 'DMZ', device: 'fw', members: ['i3'], rules: [{ to: 'sz1', action: 'inspect', ports: 'dns, 80, 443' }] }] },
     dcpod: { netNames: { '10.30.0.0/24': { name: 'Pod' } }, nodes: [
         { tid: 'core', type: 'l3switch', name: 'Pod Core L3', dx: 0, dy: -60, interfaces: [{ id: 'i1', name: 'eth0', ip: '10.30.0.1/24' }] },
         { tid: 's1', type: 'server', name: 'App Server', dx: -160, dy: 90, interfaces: [{ id: 'i1', name: 'eth0', ip: '10.30.0.11/24' }], gw: '10.30.0.1', ports: '8080' },
@@ -1516,5 +1568,6 @@ Object.keys(SNIPPETS).forEach((key) => {
         links: snip.links.map((l, i) => ({ id: `l${i + 1}`, source: l.s, target: l.t, attachment: l.attachment || null,
             medium: l.medium, sourceIface: l.si || null, targetIface: l.ti || null }))
     };
+    if (snip.zones) doc.zones = cloneData(snip.zones);
     BUILTIN_BLOCKS[key] = nameSampleNetworks(migrateDoc(doc).doc, snip.netNames);
 });

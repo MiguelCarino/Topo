@@ -821,6 +821,17 @@ function insertBlockNow(block, opts) {
         delete link.providers;   // as a device's: not this map's providers
         state.links.push(link); newLinks.push(link);
     });
+    // Its security zones (v22): onto the copies of their firewalls, under
+    // ids of their own, the rules following; the interfaces are the copies'
+    // own (a device keeps its interface ids when it is copied).
+    const zoneIds = {};
+    const zones = (doc.zones || []).filter((z) => z && idMap[z.device]);
+    zones.forEach((z) => { zoneIds[z.id] = nextId('sz'); });
+    zones.forEach((z) => {
+        const rules = (z.rules || []).map((r) => Object.assign({}, r, { to: r.to === ZONE_SELF ? r.to : zoneIds[r.to] })).filter((r) => r.to);
+        state.zones.push(Object.assign({}, cloneData(z), { id: zoneIds[z.id], device: idMap[z.device] }, rules.length ? { rules } : { rules: undefined }));
+    });
+    if (zones.length) state.zones = normalizeZones(serializeZones(state.zones, state.nodes) || [], state.nodes);
     const ids = new Set(newIds);
     // Binding is construction here: only the block's own nodes and cables.
     // A shipped block is written unbound (its wlan0 names included); a saved
@@ -874,7 +885,10 @@ function blockFromNodes(nodes) {
         v: DOC_VERSION,
         nodes: nodes.map((n) => dropBlockPlace({ ...serializeNode(n), x: n.x - cx, y: n.y - cy })),
         links: state.links.filter((l) => ids.has(l.source) && ids.has(l.target)).map(serializeLink),
-        networks: serializeNetworks(state.networks.filter((n) => nets.has(n)))
+        networks: serializeNetworks(state.networks.filter((n) => nets.has(n))),
+        // The security zones of a firewall in it (v22), its rules to zones
+        // of the same firewall, which come too.
+        zones: serializeZones((state.zones || []).filter((z) => ids.has(z.device)), nodes)
     };
 }
 

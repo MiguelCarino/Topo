@@ -1243,6 +1243,8 @@ function reportModelNow(searchIds) {
         // The address lists and what each may not reach (js/model.js, D444).
         lists: (state.lists || []).map((l) => ({ name: listLabel(l), members: (l.members || []).slice(), devices: state.nodes.filter((n) => listsHolding(n, [l]).length).map((n) => n.name || n.id),
             blocked: (l.blocked || []).map((id) => listLabel(listById(id))).filter(Boolean), allowed: (l.allowed || []).map((id) => listLabel(listById(id))).filter(Boolean) })),
+        // The security zones, per zone firewall (reportZones, v22).
+        zones: reportZones(),
         portMaps: reportPortMaps(),
         // One row per VLAN, printed only once a trunk is recorded (reportVlans).
         vlans: reportVlans(),
@@ -2044,6 +2046,80 @@ function listsSection(lists) {
         <tbody>${rows}</tbody></table>
     <p class="muted">${escapeHtml(t('As recorded here, not as read from a firewall.'))}</p>`;
 }
+// ---- Security zones (document v22, docs/security-zones-plan.md, stage 5) ----
+// Per zone firewall: its zones with their interfaces and how many devices lie
+// in each (zoneRegions, counted as the editor counts them), and its rules as
+// the editor's grid reads them: between two zones no rule is a drop, to the
+// firewall itself no rule allows; a one-way (pass) rule with no rule back
+// is marked, since its finding is an info note the report does not list.
+// Plain words and numbers only: a binder's site models outlive the
+// document lent to them. Empty without zones (and then nothing is printed).
+function reportZones() {
+    if (!Array.isArray(state.zones) || !state.zones.length) return [];
+    const count = new Map();
+    zoneRegions().forEach((list) => list.forEach((z) => count.set(z.id, (count.get(z.id) || 0) + 1)));
+    const label = (n) => n.name || n.id;
+    const fws = state.nodes.filter((n) => isZoneFirewall(n))
+        .sort((a, b) => label(a).localeCompare(label(b), undefined, { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    return fws.map((fw) => {
+        const zones = zonesOn(fw);
+        const cell = (from, to) => {
+            if (from === to) return { kind: 'same' };
+            const toId = to === ZONE_SELF ? ZONE_SELF : to.id;
+            const rule = (from.rules || []).find((r) => r.to === toId);
+            if (!rule) return { kind: to === ZONE_SELF ? 'allow' : 'drop' };
+            if (rule.action === 'drop') return { kind: 'drop' };
+            let oneWay = false;
+            if (rule.action === 'pass' && to !== ZONE_SELF) {
+                const back = (to.rules || []).find((x) => x.to === from.id);
+                oneWay = !(back && back.action !== 'drop' && zoneRulePorts(back).ok);
+            }
+            return { kind: rule.action, ports: rule.ports || '', oneWay };
+        };
+        return {
+            name: label(fw),
+            zones: zones.map((z) => ({
+                name: zoneLabel(z),
+                ifaces: (z.members || []).map((id) => { const i = (fw.interfaces || []).find((x) => x.id === id); return i ? (i.ip ? `${i.name || i.id} · ${i.ip}` : (i.name || i.id)) : ''; }).filter(Boolean),
+                devices: count.get(z.id) || 0
+            })),
+            grid: zones.map((from) => zones.map((to) => cell(from, to)).concat([cell(from, ZONE_SELF)]))
+        };
+    });
+}
+// Its own heading after Addressing, and its own tick (REPORT_SECTIONS).
+function zonesSection(zones) {
+    if (!zones || !zones.length) return '';
+    const words = (c) => {
+        if (c.kind === 'same') return `<span class="muted">${escapeHtml(t('Passes'))}</span>`;
+        if (c.kind === 'allow') return escapeHtml(t('Allow (no rule)'));
+        if (c.kind === 'drop') return escapeHtml(t('Drop'));
+        const what = escapeHtml(t(c.kind === 'inspect' ? 'Inspect' : 'Pass one way'));
+        const ports = c.ports ? `<span class="mono">${escapeHtml(c.ports)}</span>` : escapeHtml(t('All ports'));
+        const back = c.oneWay ? ` · <i class="muted">${escapeHtml(t('replies dropped'))}</i>` : '';
+        return `${what} · ${ports}${back}`;
+    };
+    const blocks = zones.map((fw) => {
+        const rows = fw.zones.map((z) => `<tr>
+        <td><b>${escapeHtml(z.name)}</b></td>
+        <td class="mono">${escapeHtml(z.ifaces.join(', ')) || '—'}</td>
+        <td>${z.devices}</td>
+    </tr>`).join('');
+        const grid = fw.zones.length ? `
+    <table class="rep-zone-grid">
+        <caption>${escapeHtml(t('Rules: from the zone on the left to the zone above'))}</caption>
+        <thead><tr><th></th>${fw.zones.map((z) => `<th>${escapeHtml(z.name)}</th>`).join('')}<th>${escapeHtml(t('This device'))}</th></tr></thead>
+        <tbody>${fw.grid.map((row, i) => `<tr><th>${escapeHtml(fw.zones[i].name)}</th>${row.map((c) => `<td>${words(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+        return `
+    <h3 class="rep-zones">${escapeHtml(fw.name)}</h3>
+    <table>
+        <thead><tr><th>${escapeHtml(t('Zone'))}</th><th>${escapeHtml(t('Interfaces'))}</th><th>${escapeHtml(t('Devices'))}</th></tr></thead>
+        <tbody>${rows}</tbody></table>${grid}`;
+    }).join('');
+    return `
+    <h2>${escapeHtml(t('Security zones'))}</h2>${blocks}
+    <p class="muted">${escapeHtml(t('As recorded here, not as read from a firewall.'))}</p>`;
+}
 function subnetsSection(subnets) {
     if (!subnets.length) return `<p class="muted">${escapeHtml(t('No addressing recorded.'))}</p>`;
     const muted = (text) => `<span class="muted">${escapeHtml(text)}</span>`;
@@ -2422,7 +2498,8 @@ const PLAIN_FINDINGS = {
     radio: ['A cable and a wireless connection are mixed up on a device', 'The connection cannot work the way it is documented.'],
     mac: ['A hardware address on a device looks wrong', 'The device may be hard to identify, or clash with another one.'],
     gateway: ['A device cannot reach the way out of its network', 'It may not reach the internet or the other networks.'],
-    dns: ['The name server of a device cannot be reached', 'Websites and services may not open by their names.']
+    dns: ['The name server of a device cannot be reached', 'Websites and services may not open by their names.'],
+    'zone-gap': ['A firewall port is in none of its security zones', 'Traffic between that port and the networks in the firewall\'s zones is blocked.']
 };
 const plainFinding = (f) => {
     const p = PLAIN_FINDINGS[f.key];
@@ -2716,7 +2793,7 @@ ${sec.wifi && model.wifi ? `
     ${wifiSection(model.wifi)}
 ` : ''}
 ${sec.addressing ? `    <h2>${escapeHtml(t('Addressing'))}</h2>
-    ${subnetsSection(model.subnets)}${listsSection(model.lists)}` : ''}
+    ${subnetsSection(model.subnets)}${listsSection(model.lists)}` : ''}${sec.zones ? zonesSection(model.zones) : ''}
 ${sec.vlans && (model.vlans || []).length ? `
     <h2>VLANs</h2>
     ${vlansSection(model.vlans)}
@@ -2772,6 +2849,8 @@ const REPORT_SECTIONS = [
     { key: 'cables', label: 'Connections', on: true },
     { key: 'wifi', label: 'Wi-Fi', on: true },
     { key: 'addressing', label: 'Addressing', on: true },
+    // Printed only once the network has security zones (zonesSection, v22).
+    { key: 'zones', label: 'Security zones', on: true },
     { key: 'vlans', label: 'VLANs', on: true },
     { key: 'capAddresses', label: 'Capacity: addresses', on: true },
     { key: 'capPorts', label: 'Capacity: ports table', on: false },

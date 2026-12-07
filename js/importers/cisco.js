@@ -288,7 +288,158 @@ function parse(files, opts = {}) {
     return { doc, warnings, notes, name: locals.length === 1 ? locals[0].name : '', askName, switchName: fallbackName, counts: { macDevices: clients } };
 }
 
+// ---- A Cisco IOS running configuration (docs/security-zones-plan.md, stage 6) ----
+// "show running-config" (or a saved startup-config) is one router: its name
+// (hostname), its interfaces with their addresses, and its zone-based
+// firewall, which is what this is for:
+//   - "zone security INSIDE": a zone; "zone-member security INSIDE" under an
+//     interface puts it in;
+//   - "zone-pair security IN-OUT source INSIDE destination OUTSIDE" with
+//     "service-policy type inspect POLICY": the rule from one zone to the
+//     other (destination self: to the router itself);
+//   - "policy-map type inspect POLICY": its classes in order, each
+//     "inspect", "pass" or "drop"; class-default drops unless it says
+//     otherwise;
+//   - "class-map type inspect match-any CLASS": "match protocol http" and the
+//     like, read as ports (http 80, https 443, dns 53…). A class that cannot
+//     be read as ports (an access list, a whole protocol such as tcp, icmp,
+//     a match-all of several matches) is kept as allowing every port, and
+//     the note says which.
+// The rule is the pair's widest allowing action (inspect over pass), with
+// the ports of the classes that allow; a pair whose classes all drop is a
+// drop. A rule from the router itself (source self) is not recorded: the
+// router reaches every zone in Topo. Passwords and keys are never read.
+const PROTO_PORTS = { http: '80', https: '443', dns: 'dns', domain: 'dns', ssh: '22', telnet: '23', ftp: '21', tftp: 'udp/69', smtp: '25', pop3: '110', imap: '143', imap3: '143',
+    ntp: 'udp/123', snmp: 'udp/161', 'snmptrap': 'udp/162', syslog: 'udp/514', ldap: '389', ldaps: '636', 'microsoft-ds': '445', netbios: '139', 'ms-sql': '1433', mysql: '3306',
+    sip: '5060', h323: '1720', rtsp: '554', isakmp: 'udp/500', bootps: 'udp/67', kerberos: '88', rdp: '3389', 'ms-rdp': '3389', pptp: '1723', l2tp: 'udp/1701', 'http-alt': '8080', 'https-alt': '8443' };
+function detectConfig(file) {
+    const s = String(file.text || '').slice(0, 60000);
+    const iface = /^interface\s+\S+/m.test(s), host = /^hostname\s+\S+/m.test(s);
+    if (iface && /^zone(-pair)? security\s+\S+/m.test(s)) return 0.97;
+    if (iface && host && (/^Building configuration/m.test(s) || /^version \d+\.\d+/m.test(s))) return 0.92;
+    if (iface && host && /^\s+ip address \d/m.test(s)) return 0.88;
+    return 0;
+}
+// The configuration as blocks: { head, line, body: [{ text, line }] } for each
+// line at column 0, with the indented lines under it.
+function configBlocks(text) {
+    const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let cur = null;
+    lines.forEach((raw, i) => {
+        if (!raw.trim() || raw.trim() === '!') { if (!/^\s/.test(raw)) cur = null; return; }
+        if (/^\S/.test(raw)) { cur = { head: raw.trim(), line: i + 1, body: [] }; out.push(cur); return; }
+        if (cur) cur.body.push({ text: raw.trim(), line: i + 1, depth: raw.length - raw.replace(/^\s+/, '').length });
+    });
+    return out;
+}
+function parseConfig(files) {
+    const b = C.builder();
+    const warnings = [], notes = [];
+    const specs = [];
+    const unreduced = [], fromSelf = [];
+    let disabled = 0, secrets = 0;
+    files.forEach((f) => {
+        const blocks = configBlocks(f.text);
+        const host = (blocks.find((x) => /^hostname\s+/i.test(x.head)) || { head: '' }).head.replace(/^hostname\s+/i, '').trim();
+        if (blocks.some((x) => /\b(password|secret|key-string|pre-shared-key)\b/i.test(x.head) || x.body.some((l) => /\b(password|secret|key-string|pre-shared-key)\b/i.test(l.text)))) secrets++;
+        const name = host || String(f.name || 'Router').replace(/\.[^.]+$/, '');
+        const dev = b.node({ key: 'cisco:' + lc(name), name }, { type: 'router', name, vendor: 'Cisco' });
+        // Interfaces, their addresses and zones.
+        const zoneOfIf = new Map();   // iface id -> zone name
+        blocks.filter((x) => /^interface\s+/i.test(x.head)).forEach((x) => {
+            const ifn = ifName(x.head.replace(/^interface\s+/i, ''));
+            const i = b.iface(dev, { name: ifn });
+            x.body.forEach(({ text }) => {
+                let m;
+                if ((m = /^ip address\s+(\S+)\s+(\S+)(\s+secondary)?\s*$/i.exec(text)) && !m[3] && C.isIp(m[1])) {
+                    const bits = C.maskBits(m[2]);
+                    if (bits !== undefined && !i.ip) i.ip = b.addr(m[1], bits);
+                } else if ((m = /^zone-member security\s+(\S+)/i.exec(text))) zoneOfIf.set(i.id, m[1]);
+                else if (/^shutdown$/i.test(text)) disabled++;
+            });
+        });
+        // class-maps -> { all, matches: [{ ports | null }] } ; policy-maps -> [{ cls, action }]
+        const classes = new Map(), policies = new Map();
+        blocks.forEach((x) => {
+            let m;
+            if ((m = /^class-map\s+type\s+inspect\s+(?:(match-any|match-all)\s+)?(\S+)/i.exec(x.head))) {
+                const matches = x.body.map(({ text }) => {
+                    const p = /^match\s+protocol\s+(\S+)/i.exec(text);
+                    if (p) return { what: lc(p[1]), ports: PROTO_PORTS[lc(p[1])] || null };
+                    const c = /^match\s+class-map\s+(\S+)/i.exec(text);
+                    if (c) return { what: c[1], ref: c[1] };
+                    return /^match\s+/i.test(text) ? { what: text.replace(/^match\s+/i, ''), ports: null } : null;
+                }).filter(Boolean);
+                classes.set(m[2], { all: lc(m[1]) === 'match-all', matches });
+            } else if ((m = /^policy-map\s+type\s+inspect\s+(\S+)/i.exec(x.head))) {
+                const list = [];
+                let cur = null;
+                x.body.forEach(({ text }) => {
+                    const c = /^class\s+(?:type\s+inspect\s+)?(\S+)/i.exec(text);
+                    if (c) { cur = { cls: c[1], action: '' }; list.push(cur); return; }
+                    const a = /^(inspect|pass|drop)\b/i.exec(text);
+                    if (a && cur && !cur.action) cur.action = lc(a[1]);
+                });
+                policies.set(m[1], list);
+            }
+        });
+        // A class as ports: a list, '' for every port, or null when it cannot be read as ports.
+        const portsOf = (name, seen = new Set()) => {
+            if (lc(name) === 'class-default') return '';
+            const c = classes.get(name);
+            if (!c || seen.has(name)) return null;
+            seen.add(name);
+            const each = c.matches.map((mt) => (mt.ref ? portsOf(mt.ref, seen) : mt.ports));
+            if (!each.length || each.some((p) => p === null)) return null;
+            if (each.some((p) => p === '')) return '';
+            if (c.all && each.length > 1) return null;   // every match at once: narrower than ports
+            return [...new Set(each.join(', ').split(/\s*,\s*/))].join(', ');
+        };
+        // Zone-pairs -> rules.
+        const zones = new Map();   // name -> { key, name, members, rules }
+        const zoneOf = (zn) => {
+            if (!zones.has(lc(zn))) zones.set(lc(zn), { key: lc(zn), name: zn, members: [], rules: [] });
+            return zones.get(lc(zn));
+        };
+        blocks.forEach((x) => { const m = /^zone security\s+(\S+)/i.exec(x.head); if (m) zoneOf(m[1]); });
+        zoneOfIf.forEach((zn, id) => zoneOf(zn).members.push(id));
+        blocks.forEach((x) => {
+            const m = /^zone-pair security\s+(\S+)\s+source\s+(\S+)\s+destination\s+(\S+)/i.exec(x.head);
+            if (!m) return;
+            const [, pair, src, dst] = m;
+            if (lc(src) === 'self') { fromSelf.push(pair); return; }
+            const sp = x.body.map(({ text }) => /^service-policy\s+type\s+inspect\s+(\S+)/i.exec(text)).find(Boolean);
+            const list = sp ? policies.get(sp[1]) || [] : [];
+            let action = '', ports = [], any = false;
+            list.forEach((c) => {
+                const act = c.action || 'drop';   // a class with no action drops, class-default too
+                if (act === 'drop') return;
+                action = action === 'inspect' || act === 'inspect' ? 'inspect' : 'pass';
+                const p = portsOf(c.cls);
+                if (p === null) { any = true; unreduced.push(`${name} ${c.cls}`); } else if (p === '') any = true;
+                else ports.push(p);
+            });
+            const rule = { to: lc(dst) === 'self' ? 'self' : lc(dst), action: action || 'drop' };
+            if (action && !any && ports.length) rule.ports = [...new Set(ports.join(', ').split(/\s*,\s*/))].join(', ');
+            zoneOf(src).rules.push(rule);
+            if (lc(dst) !== 'self') zoneOf(dst);
+        });
+        if (zones.size) specs.push({ device: dev.id, zones: [...zones.values()] });
+    });
+    if (disabled) notes.push(C.issue('iface-disabled', null, { n: disabled }));
+    if (unreduced.length) notes.push(C.issue('zone-class-all', null, { list: [...new Set(unreduced)].slice(0, 12).join(', ') }));
+    if (fromSelf.length) notes.push(C.issue('zone-from-self', null, { list: fromSelf.slice(0, 12).join(', ') }));
+    b.stats.secrets += secrets;
+    b.notes(notes);
+    const doc = b.finish();
+    const zones = C.zones(specs);
+    if (zones.length) doc.zones = zones;
+    return { doc, warnings, notes, name: doc.nodes.length === 1 ? doc.nodes[0].name : '' };
+}
+
 const importer = { id: 'cisco', label: 'Cisco CDP / MAC table', family: 'cisco', multi: true, detect, parse };
-if (window.TopoImporters) TopoImporters.register(importer);
-window.TopoImportCisco = { importer, ifName, segments, cdpEntries, macRows };
+const configImporter = { id: 'cisco-config', label: 'Cisco IOS running-config', family: 'cisco', multi: true, detect: detectConfig, parse: parseConfig };
+if (window.TopoImporters) { TopoImporters.register(importer); TopoImporters.register(configImporter); }
+window.TopoImportCisco = { importer, configImporter, ifName, segments, cdpEntries, macRows, configBlocks, PROTO_PORTS };
 })();

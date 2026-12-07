@@ -935,11 +935,21 @@ function ifaceOnNet(node, networkStr) {
     }
     return null;
 }
-// The interface a device is reached on through a link it is at the end of,
-// on a subnet: the link's own end, else the device's interface on it.
+// The interface a device is reached on, on a subnet: its interface on that
+// subnet (the one whose zone counts: a sub-interface or VLAN interface on a
+// trunk, a bond, an addressed port), else the end of the link it is at.
 function reachIfaceAt(device, link, networkStr) {
     const own = link && (link.source === device.id || link.target === device.id) ? ifaceIdOn(link, device.id) : null;
-    return own || ifaceOnNet(device, networkStr) || REACH_UNBOUND;
+    return ifaceOnNet(device, networkStr) || own || REACH_UNBOUND;
+}
+// A zone firewall's own cable cuts the fabric behind it only when its end
+// has an address (the port itself, or its bond): a port with none is a trunk
+// to sub-interfaces or VLAN interfaces, or unbound, and carries several
+// subnets, each decided by its own interface. -> the interface id, or null.
+function reachL3End(fw, link) {
+    const end = ifaceIdOn(link, fw.id);
+    const l3 = end ? l3IfaceFor(fw, end) : null;
+    return l3 && parseValidCIDR(l3.ip) ? end : null;
 }
 
 // ---- The VLAN-aware Trace (docs/BACKLOG.md feature 4, stage 3) ----
@@ -1123,7 +1133,9 @@ function reachWalk(queue, acc, handedOn) {
         const refused = fw ? new Set() : null;
         const originOk = fw ? (link) => {
             if (isOffNetMedium(link.medium)) return true;
-            const out = ifaceIdOn(link, currentId), v = fwPass(out);
+            const out = reachL3End(currentNode, link);
+            if (!out) return true;   // a trunk: each subnet is asked below
+            const v = fwPass(out);
             if (!v.allow && !refused.has(link.id)) {
                 refused.add(link.id);
                 acc.zoneBlocks.push({ fw: currentId, in: inIface, out: out || null, verdict: v, nodeId: link.source === currentId ? link.target : link.source });
@@ -1159,6 +1171,8 @@ function reachWalk(queue, acc, handedOn) {
                     ? vlanSubnetOn(currentNode, member, new Set(vlans.filter((v) => domain(v).nodes.has(id))), walkerRoutes)
                     : sharedSubnetOf(currentNode, member);
                 if (!shared || (blockInside && ni.inside.has(shared))) return;
+                // Seen through a zone firewall's trunk: its subnet's interface decides.
+                if (fw && !fwPass(ifaceOnNet(currentNode, shared)).allow) return;
             }
             reachableNodes.add(id);
         });
@@ -1207,7 +1221,7 @@ function reachWalk(queue, acc, handedOn) {
             // A zone firewall's way out toward the device (by the link when
             // it is the firewall's own, else its interface on the subnet).
             if (fw) {
-                const out = link && (link.source === currentId || link.target === currentId) ? ifaceIdOn(link, currentId) : ifaceOnNet(currentNode, shared);
+                const out = ifaceOnNet(currentNode, shared) || (link && (link.source === currentId || link.target === currentId) ? ifaceIdOn(link, currentId) : null);
                 const v = fwPass(out);
                 if (!v.allow) { acc.zoneBlocks.push({ fw: currentId, in: inIface, out: out || null, verdict: v, nodeId: deviceId }); return; }
             }
@@ -1412,9 +1426,11 @@ const runNodeCheck = (c, node, ctx) => (isRetired(node)
 // devices name the document's groups, and read as having none, every device
 // placed in a rack would preview as a new "rack fields without a rack".
 // The Wi-Fi networks likewise: a scratch copy's links name the document's.
+// So do the security zones (v22): its devices' interfaces are in them. A copy
+// that carries its own zones (another document, withDoc) is read with them.
 function diagnoseDoc(doc) {
     if (!doc) return withLookupPass(runDiagnosis);
-    const held = { nodes: state.nodes, links: state.links, networks: state.networks, groups: state.groups, wifi: state.wifi, providers: state.providers, accepted: state.accepted, searches: state.searches };
+    const held = { nodes: state.nodes, links: state.links, networks: state.networks, groups: state.groups, wifi: state.wifi, providers: state.providers, accepted: state.accepted, searches: state.searches, zones: state.zones };
     try {
         state.nodes = Array.isArray(doc.nodes) ? doc.nodes : [];
         state.links = Array.isArray(doc.links) ? doc.links : [];
@@ -1423,12 +1439,13 @@ function diagnoseDoc(doc) {
         if (Array.isArray(doc.wifi)) state.wifi = doc.wifi;
         if (Array.isArray(doc.providers)) state.providers = doc.providers;
         if (Array.isArray(doc.accepted)) state.accepted = doc.accepted;
+        if (Array.isArray(doc.zones)) state.zones = doc.zones;
         // No check reads the saved searches; lent and handed back all the
         // same, so nothing run here ever sees another document's.
         if (Array.isArray(doc.searches)) state.searches = doc.searches;
         return withLookupPass(runDiagnosis);
     } finally {
-        state.nodes = held.nodes; state.links = held.links; state.networks = held.networks; state.groups = held.groups; state.wifi = held.wifi; state.providers = held.providers; state.accepted = held.accepted; state.searches = held.searches;
+        state.nodes = held.nodes; state.links = held.links; state.networks = held.networks; state.groups = held.groups; state.wifi = held.wifi; state.providers = held.providers; state.accepted = held.accepted; state.searches = held.searches; state.zones = held.zones;
     }
 }
 
@@ -1483,6 +1500,7 @@ function runDiagnosis() {
     wifiFindings().forEach(add);
     providerFindings().forEach(add);
     uplinkFindings().forEach(add);
+    zoneFindings().forEach(add);   // last: every other finding keeps its order
 
     // Each finding says whether it was accepted, and why: { reason, index }
     // (the entry's place in state.accepted, which the Findings tab's Reopen
@@ -1647,7 +1665,8 @@ const FINDING_CHECK_NAMES = { 'ip-conflict': 'IP Conflict', 'mac-conflict': 'MAC
     'wifi-band': 'Wi-Fi band', 'wifi-ssid': 'SSID', 'wifi-subnet': 'Wi-Fi subnet', 'wifi-overlap': 'Channel overlap', 'wifi-plan': 'Channel plan',
     'wifi-security': 'Wi-Fi security', 'wifi-signal': 'Signal', provider: 'Provider', uplink: 'Way out', 'port-capacity': 'Port capacity', 'address-capacity': 'Address capacity', 'dhcp-pool': 'DHCP pool', firmware: 'Firmware',
     'poe-none': 'PoE power', 'poe-class': 'PoE power', 'poe-budget': 'PoE budget', 'poe-near': 'PoE budget',
-    'vlan-path': 'VLAN path', 'vlan-subnet': 'VLAN subnet', 'vlan-mismatch': 'VLAN mismatch' };
+    'vlan-path': 'VLAN path', 'vlan-subnet': 'VLAN subnet', 'vlan-mismatch': 'VLAN mismatch',
+    'zone-gap': 'Unzoned port', 'zone-return': 'One-way rule', 'zone-empty': 'Empty zone', 'zone-overlap': 'Two zones' };
 const findingCheckName = (key) => t(FINDING_CHECK_NAMES[key] || (NODE_CHECKS_BY_KEY[key] && NODE_CHECKS_BY_KEY[key].label) || key);
 
 // One undo step: the findings of one line of the tab (the same finding on
@@ -2651,6 +2670,143 @@ function uplinkFindings() {
     return out;
 }
 
+// ---- Security zones (document v22, docs/security-zones-plan.md, stage 5) ----
+// What a zone firewall's setup leaves open or contradicts, read off doc.zones
+// and the cables (js/model.js "Security zones"); nothing here walks a route,
+// and the gateway and DNS walks stay zone-blind (zonereach.js). Four checks:
+//   zone-gap      warn: a cabled interface of a zone firewall that is in no
+//                 zone. Nothing passes between it and the zoned ones (as on
+//                 Cisco); two unzoned ones still pass, and the firewall itself
+//                 still answers, so it says "nothing passes between it and the
+//                 zoned ports", not "everything is dropped". A cable carrying
+//                 no IP (Zigbee, serial…) is none of its business; a VPN tunnel
+//                 is (the reach walk asks the zones of a tunnel too).
+//   zone-return   info: a pass rule (one way) with no rule back that lets the
+//                 replies in, as zoneConnection reads it (any port).
+//   zone-empty    info: a zone with no interface, or with none in use (a
+//                 cable bound to it, or another live device on its subnet: a
+//                 router-on-a-stick's sub-interface has no cable of its own and
+//                 carries traffic all the same). Info, since a zone just added
+//                 in the editor is empty for a moment.
+//   zone-overlap  info: devices that lie in two zones of one firewall
+//                 (zoneRegions): a way round it between them, or two zones
+//                 cabled into one switch fabric, which the regions cannot tell
+//                 apart by VLAN. One finding per firewall and pair of zones,
+//                 naming the firewall (a pin or a badge on every device in a
+//                 LAN would be noise), the devices in its words.
+// A rule naming a zone the firewall lacks is dropped on reading
+// (normalizeZones), so there is nothing left to say about it here.
+// Cheap: nothing at all without zones, else the zones, the firewall's own
+// cables, and zoneRegions once (kept on the lookup pass).
+function zoneFindings() {
+    const zones = Array.isArray(state.zones) ? state.zones : [];
+    if (!zones.length) return [];
+    const byFw = new Map();
+    zones.forEach((z) => {
+        const fw = getNode(z.device);
+        if (!fw || isRetired(fw)) return;
+        if (!byFw.has(fw.id)) byFw.set(fw.id, { fw, zones: [] });
+        byFw.get(fw.id).zones.push(z);
+    });
+    if (!byFw.size) return [];
+    const out = [];
+    const nameOf = (n) => n.name || n.id;
+    // The subnets each live device has an address on (for "in use").
+    let netHolders = null;
+    const heldBy = (networkStr) => {
+        if (!netHolders) {
+            netHolders = new Map();
+            state.nodes.forEach((n) => {
+                if (isRetired(n)) return;
+                getValidIps(n).forEach((p) => { const s = netHolders.get(p.networkStr) || new Set(); s.add(n.id); netHolders.set(p.networkStr, s); });
+            });
+        }
+        return netHolders.get(networkStr) || null;
+    };
+    // Its cables (a bond's are on its members), and those carrying IP.
+    const cablesOf = (fw, iface) => [iface.id].concat(isBond(iface) ? iface.bond.members || [] : [])
+        .flatMap((id) => linksAtNode(fw.id).filter((l) => l.source !== l.target && ifaceIdOn(l, fw.id) === id));
+    // In use: an IP cable on it; with no cable at all, another live device on
+    // its subnet (a sub-interface or VLAN interface on a trunk).
+    const inUse = (fw, iface) => {
+        const cables = cablesOf(fw, iface);
+        if (cables.length) return cables.some((l) => !isNonIpMedium(effectiveMedium(l)));
+        const p = parseValidCIDR(iface.ip);
+        const holders = p ? heldBy(p.networkStr) : null;
+        return !!holders && [...holders].some((id) => id !== fw.id);
+    };
+    // A zone holds layer-3 interfaces: an addressed one, or a bond. A port
+    // with no address (a trunk, a bond's member) is decided by them.
+    const isL3 = (fw, i) => isBond(i) || (!isBondMember(fw, i.id) && !!parseValidCIDR(i.ip));
+    byFw.forEach(({ fw, zones: own }) => {
+        const name = nameOf(fw);
+        // Every interface, a bond's members too: the cables plug into them,
+        // and a member is in its bond's zone (zoneOfIface), as the walk reads it.
+        const ifaces = fw.interfaces || [];
+        const ifaceIds = new Set(ifaces.map((i) => i.id));
+        const zoneOf = (id) => zoneOfIface(fw, id);
+        // zone-gap: only once some zone holds an interface (zones just made
+        // in the editor, with none ticked yet, cut nothing off).
+        const zoned = own.some((z) => (z.members || []).some((id) => ifaceIds.has(id)));
+        if (zoned) ifaces.forEach((i) => {
+            if (!isL3(fw, i) || zoneOf(i.id) || !inUse(fw, i)) return;
+            const cables = cablesOf(fw, i).filter((l) => !isNonIpMedium(effectiveMedium(l)));
+            // Its cables say which port it is; a sub-interface with none, its name.
+            out.push(Object.assign({ key: 'zone-gap', level: 'warn', check: t('Unzoned port'), subject: name,
+                detail: t('{port} is in no security zone: nothing passes between it and the zoned ports.', { port: i.name || i.id }),
+                nodeIds: [fw.id], linkIds: cables.map((l) => l.id) }, cables.length ? {} : { scope: firmwareScope(`if:${i.name || i.id}`) }));
+        });
+        // zone-return
+        own.forEach((z) => (z.rules || []).forEach((r) => {
+            if (r.action !== 'pass' || r.to === ZONE_SELF) return;
+            const to = own.find((o) => o.id === r.to);
+            if (!to) return;
+            const back = (to.rules || []).find((x) => x.to === z.id);
+            if (back && back.action !== 'drop' && zoneRulePorts(back).ok) return;
+            out.push({ key: 'zone-return', level: 'info', check: t('One-way rule'), subject: name,
+                detail: t('Replies to {from} → {to} are dropped: the rule lets traffic one way only. Use inspect, or add {to} → {from}.', { from: zoneLabel(z), to: zoneLabel(to) }),
+                nodeIds: [fw.id], scope: firmwareScope(`${z.id}:${to.id}`) });
+        }));
+        // zone-empty
+        own.forEach((z) => {
+            const members = (z.members || []).filter((id) => ifaceIds.has(id));
+            const words = !members.length ? t('{zone} holds no interface.', { zone: zoneLabel(z) })
+                : !members.some((id) => inUse(fw, ifaces.find((i) => i.id === id))) ? t('No interface of {zone} has a cable, nor a device on its subnet.', { zone: zoneLabel(z) }) : '';
+            if (!words) return;
+            out.push({ key: 'zone-empty', level: 'info', check: t('Empty zone'), subject: name, detail: words,
+                nodeIds: [fw.id], scope: firmwareScope(z.id) });
+        });
+    });
+    // zone-overlap: one finding per firewall and pair of its zones.
+    const regions = zoneRegions();
+    const pairs = new Map();
+    regions.forEach((list, id) => {
+        if (list.length < 2) return;
+        const dev = getNode(id);
+        if (!dev || isRetired(dev)) return;
+        const perFw = new Map();
+        list.forEach((z) => { if (byFw.has(z.device)) { const a = perFw.get(z.device) || []; a.push(z); perFw.set(z.device, a); } });
+        perFw.forEach((zs, fwId) => {
+            const sorted = zs.slice().sort((a, b) => (a.id < b.id ? -1 : 1));
+            for (let i = 0; i < sorted.length; i++) for (let j = i + 1; j < sorted.length; j++) {
+                const k = `${fwId}\u0000${sorted[i].id}\u0000${sorted[j].id}`;
+                if (!pairs.has(k)) pairs.set(k, { fw: byFw.get(fwId).fw, a: sorted[i], b: sorted[j], devices: [] });
+                pairs.get(k).devices.push(dev);
+            }
+        });
+    });
+    pairs.forEach(({ fw, a, b, devices }) => {
+        const names = devices.map(nameOf);
+        const shown = names.length > 5 ? `${names.slice(0, 5).join(', ')}, …` : names.join(', ');
+        const detail = devices.length === 1
+            ? t('{name} lies in both {a} and {b}: there is a way round {fw} between them, or both zones reach one switch.', { name: names[0], a: zoneLabel(a), b: zoneLabel(b), fw: nameOf(fw) })
+            : t('{n} devices lie in both {a} and {b} ({names}): there is a way round {fw} between them, or both zones reach one switch.', { n: devices.length, names: shown, a: zoneLabel(a), b: zoneLabel(b), fw: nameOf(fw) });
+        out.push({ key: 'zone-overlap', level: 'info', check: t('Two zones'), subject: nameOf(fw), detail,
+            nodeIds: [fw.id], scope: firmwareScope(`${a.id}:${b.id}`) });
+    });
+    return out;
+}
+
 // ---- Hosts (js/model.js "Hosts") ----
 // A VM or a container whose host is retired: the host is off the network
 // (the reachability walk neither reaches it nor passes through it), so what
@@ -2954,7 +3110,10 @@ function currentDiagnosisNow() {
     // bands, so editing only a Wi-Fi network must not give the old findings.
     // Today's date too: the age and service findings change with it.
     // And the network's own expected lives: they decide which device is old.
-    const key = `${lang}\u0000${checksDay()}\u0000${JSON.stringify(state.expectedLife || {})}\u0000${JSON.stringify(state.nodes, omitPosition)}\u0000${JSON.stringify(state.links)}\u0000${JSON.stringify(state.networks)}\u0000${JSON.stringify(state.groups || [])}\u0000${JSON.stringify(state.accepted || [])}\u0000${JSON.stringify(state.wifi || [])}`;
+    // And the security zones (v22): an edit made only in the zone editor
+    // changes the zone findings, and two documents alike but for their zones
+    // (withDoc: a merge's preview, the library's cards) must not share them.
+    const key = `${lang}\u0000${checksDay()}\u0000${JSON.stringify(state.expectedLife || {})}\u0000${JSON.stringify(state.nodes, omitPosition)}\u0000${JSON.stringify(state.links)}\u0000${JSON.stringify(state.networks)}\u0000${JSON.stringify(state.groups || [])}\u0000${JSON.stringify(state.accepted || [])}\u0000${JSON.stringify(state.wifi || [])}\u0000${JSON.stringify(state.zones || [])}`;
     if (diagnosisMemo && diagnosisMemo.key === key) {
         // Same network, but maybe not the same objects: undo, redo and
         // Back/Forward rebuild every node from the stored document, and a move

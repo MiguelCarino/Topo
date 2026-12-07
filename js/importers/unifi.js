@@ -11,7 +11,10 @@
 //   - rest/networkconf: subnets with the gateway, VLAN, DHCP and its range;
 //   - rest/wlanconf: Wi-Fi networks, security, hidden, the subnet they put
 //     clients on (the passphrase is never read);
-//   - the Network application's client and device lists exported as CSV.
+//   - the Network application's client and device lists exported as CSV;
+//   - the zone-based firewall (Network 9+): v2 firewall/zone and
+//     firewall-policies as the gateway's security zones (stage 6 of
+//     docs/security-zones-plan.md; below).
 // Each response is { meta: { rc }, data: [...] }, a bare list, or one file
 // holding several lists ({ devices, clients, networks, wlans }). Records
 // keep UniFi's _id ('uf-<_id>'), so importing again updates them.
@@ -31,6 +34,9 @@ function kindOf(r) {
     if ('wpa_mode' in r || 'x_passphrase' in r || ('security' in r && ('hide_ssid' in r || 'networkconf_id' in r || 'wlan_band' in r))) return 'wlan';
     // rest/firewallgroup and rest/firewallrule: the address groups, and the rules between two of them.
     if ('group_type' in r && 'group_members' in r) return 'fwgroup';
+    // The zone-based firewall (Network 9+, v2 firewall/zone and firewall-policies).
+    if ('zone_key' in r || ('network_ids' in r && Array.isArray(r.network_ids) && 'name' in r && !('ip_subnet' in r))) return 'fwzone';
+    if (r.source && r.destination && typeof r.source === 'object' && 'zone_id' in r.source && 'action' in r) return 'fwpolicy';
     if ('ruleset' in r && 'action' in r && ('src_firewallgroup_ids' in r || 'dst_firewallgroup_ids' in r)) return 'fwrule';
     if ('is_wired' in r || 'sw_mac' in r || 'ap_mac' in r || ('oui' in r && 'mac' in r && ('hostname' in r || 'first_seen' in r || 'last_seen' in r))) return 'client';
     return '';
@@ -100,7 +106,7 @@ const DEVICE_TYPE = { ugw: 'router', udm: 'router', uxg: 'router', usw: 'switch'
 function parse(files) {
     const b = C.builder();
     const warnings = [], notes = [];
-    const all = { device: [], client: [], network: [], wlan: [], fwgroup: [], fwrule: [] };
+    const all = { device: [], client: [], network: [], wlan: [], fwgroup: [], fwrule: [], fwzone: [], fwpolicy: [] };
     let secrets = 0;
     files.forEach((f) => {
         const vals = C.parseJsonValues(f.text);
@@ -160,6 +166,7 @@ function parse(files) {
 
     // ---- Devices ----
     const devByMac = new Map();
+    const gateways = [];
     all.device.forEach(({ r, w }) => {
         const mac = C.macText(r.mac);
         if (!mac && !r.name) { warnings.push(C.issue('row-no-name', w)); return; }
@@ -172,6 +179,7 @@ function parse(files) {
         const n = b.node({ key: init.id, mac, name: init.name }, init);
         if (!n.name || n.name === mac) n.name = r.name || `${r.model || 'UniFi'} ${mac.slice(-5).replace(':', '')}`;
         devByMac.set(mac, n);
+        if (type === 'router') gateways.push(n);
         // The management address on its own interface.
         if (r.ip || mac) b.iface(n, { name: hasPortGrid(n) ? 'Management' : 'LAN', mac, ip: r.ip ? b.addr(r.ip) : undefined });
         (Array.isArray(r.port_table) ? r.port_table : []).forEach((pt) => {
@@ -258,6 +266,61 @@ function parse(files) {
             }
         }
     });
+    // ---- Security zones (Network 9+: firewall/zone and firewall-policies) ----
+    // UniFi's zones are sets of networks on the gateway: each network is the
+    // gateway's interface on it (its gateway address), External its WAN
+    // ports, and the Gateway zone the gateway itself (a rule to it is a rule
+    // to 'self'). A policy is a zone rule when both its ends are whole zones:
+    // allow is inspect (UniFi lets the replies back unless told not to, then
+    // pass), block and reject drop, a destination's own ports its ports. The
+    // first policy between two zones counts, in UniFi's order. A policy that
+    // names addresses, clients, networks or a port group is not a zone rule.
+    const zoneSpecs = [];
+    if (all.fwzone.length) {
+        let gw = gateways[0];
+        if (!gw) { gw = b.node({ key: 'uf-gateway', name: 'Gateway' }, { id: 'uf-gateway', type: 'router', name: 'Gateway', vendor: 'Ubiquiti' }); notes.push(C.issue('zone-gateway-made')); }
+        const ifaceFor = (net) => {
+            const p = parseValidCIDR(net.cidr);
+            if (!p) return null;
+            const hit = gw.interfaces.find((i) => { const q = parseValidCIDR(i.ip); return q && q.networkStr === p.networkStr; });
+            return hit ? hit.id : b.iface(gw, { name: net.name || net.cidr, ip: `${net.gateway || p.ip}/${p.prefix}` }).id;
+        };
+        const byUid = new Map(), zones = [];
+        all.fwzone.forEach(({ r }) => {
+            const key = String(r._id || r.zone_key || r.name);
+            const zk = lc(r.zone_key);
+            if (zk === 'gateway') { byUid.set(key, 'self'); return; }
+            const members = (Array.isArray(r.network_ids) ? r.network_ids : []).map((nid) => netById.get(nid)).filter(Boolean).map(ifaceFor).filter(Boolean);
+            if (zk === 'external' && !members.length) members.push(...gw.interfaces.filter((i) => /wan|internet/i.test(i.name || '')).map((i) => i.id));
+            const z = { key, name: r.name || r.zone_key || 'Zone', members, rules: [] };
+            byUid.set(key, z);
+            zones.push(z);
+        });
+        let skipped = 0;
+        const later = [];
+        all.fwpolicy.map(({ r }) => r).filter((r) => r.enabled !== false)
+            .sort((a, z) => (Number(a.index) || 0) - (Number(z.index) || 0)).forEach((r) => {
+                const s = r.source || {}, d = r.destination || {};
+                const from = byUid.get(String(s.zone_id)), to = byUid.get(String(d.zone_id));
+                if (!from || !to || from === 'self') return;   // from the gateway itself: it reaches every zone in Topo
+                const whole = (x) => !x.matching_target || /^any$/i.test(x.matching_target);
+                if (!whole(s) || !whole(d) || /^object$/i.test(d.port_matching_type || '')) { skipped++; return; }
+                const act = lc(r.action);
+                const action = act === 'allow' ? (r.create_allow_respond === false ? 'pass' : 'inspect') : /^(block|reject|drop)$/.test(act) ? 'drop' : '';
+                if (!action) return;
+                const toKey = to === 'self' ? 'self' : to.key;
+                if (from.rules.some((x) => x.to === toKey)) { later.push(`${from.name} → ${to === 'self' ? gw.name : to.name}`); return; }
+                let ports = '';
+                if (action !== 'drop' && /^specific$/i.test(d.port_matching_type || '') && d.port !== undefined && String(d.port).trim() !== '') {
+                    const proto = lc(r.protocol);
+                    ports = String(d.port).split(',').map((x) => x.trim()).filter(Boolean).map((x) => (proto === 'tcp' || proto === 'udp' ? `${proto}/${x}` : x)).join(', ');
+                }
+                from.rules.push(Object.assign({ to: toKey, action }, ports ? { ports } : {}));
+            });
+        if (skipped) notes.push(C.issue('zone-policies-skipped', null, { n: skipped }));
+        if (later.length) notes.push(C.issue('zone-policies-later', null, { list: [...new Set(later)].slice(0, 12).join(', ') }));
+        if (zones.length) zoneSpecs.push({ device: gw.id, zones });
+    }
     b.doc.nodes.forEach((n) => n.interfaces.forEach((i) => { delete i._idx; }));
     b.stats.secrets += secrets;
     b.notes(notes);
@@ -280,6 +343,8 @@ function parse(files) {
         const al = C.addressLists(groups, rules);
         if (al.lists.length) doc.lists = al.lists;
     }
+    const zones = C.zones(zoneSpecs);
+    if (zones.length) doc.zones = zones;
     return { doc, warnings, notes, name: '', parts: b.partList() };
 }
 const importer = { id: 'unifi', label: 'UniFi', family: 'unifi', multi: true, detect, parse };

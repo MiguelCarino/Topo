@@ -8,7 +8,8 @@
 //      the group frames), with a name tab "INSIDE · R1" on its top edge;
 //   2. a chip on each of the firewall's cables, by the firewall: its port and
 //      the zone it is in ("Fa0/0 · INSIDE"), or "no zone" on a zone firewall,
-//      so the boundary can be seen where it is;
+//      so the boundary can be seen where it is; a port with no address of its
+//      own reads "trunk" (its sub-interfaces' zones decide);
 //   3. with a zone firewall selected, an arrow from zone tab to zone tab for
 //      each rule that lets traffic through: solid for inspect, dashed for
 //      pass, the ports on it when the rule names some. A drop draws nothing.
@@ -121,9 +122,13 @@ function drawZoneChips(gv, layer, slots) {
             const ifaceId = ifaceIdOn(l, id);
             const iface = (fw.interfaces || []).find((i) => i.id === ifaceId);
             const zone = zoneOfIface(fw, ifaceId);
+            // A port with no address of its own (a trunk to sub-interfaces or
+            // VLAN interfaces) is no unzoned port: its subnets' interfaces decide.
+            const l3 = ifaceId ? l3IfaceFor(fw, ifaceId) : null;
+            const trunk = !zone && !(l3 && parseValidCIDR(l3.ip));
             const dx = far.x - fw.x, dy = far.y - fw.y, len = Math.hypot(dx, dy);
             if (len < 120) return;   // no room on a short cable
-            const words = `${iface ? szShortName(iface.name) : '—'} · ${zone ? zoneLabel(zone) : t('no zone')}`;
+            const words = `${iface ? szShortName(iface.name) : '—'} · ${zone ? zoneLabel(zone) : trunk ? t('trunk') : t('no zone')}`;
             // Just past the firewall's card and the name and addresses under
             // it (46 each side, 28 above, 66 below: the tabs' avoid box),
             // grown by the chip's own half size, along the cable.
@@ -131,19 +136,19 @@ function drawZoneChips(gv, layer, slots) {
             const tx = Math.abs(ux) > 1e-6 ? (46 + halfW) / Math.abs(ux) : Infinity;
             const ty = Math.abs(uy) > 1e-6 ? ((uy > 0 ? 66 : 28) + halfH) / Math.abs(uy) : Infinity;
             const d = Math.min(Math.min(tx, ty) + 4, len / 2), x = fw.x + ux * d, y = fw.y + uy * d;
-            const g = szEl('g', { class: `sz-chip${zone ? '' : ' sz-chip-none'}`, 'data-link': l.id, 'data-device': id, 'data-adv': '' });
+            const g = szEl('g', { class: `sz-chip${zone ? '' : trunk ? ' sz-chip-trunk' : ' sz-chip-none'}`, 'data-link': l.id, 'data-device': id, 'data-adv': '' });
             g.style.pointerEvents = 'none';
             const slot = zone ? slots.get(zone.id) : null;
             if (zone) g.style.setProperty('--zc', ZONE_INKS[slot]);
             const text = szEl('text', { x, y: y + 3, 'text-anchor': 'middle', 'font-size': 9, 'font-family': 'monospace', 'font-weight': 'bold',
-                fill: zone ? `hsla(${ZONE_HUES[slot]}, 70%, 28%, 1)` : '#b91c1c' });
+                fill: zone ? `hsla(${ZONE_HUES[slot]}, 70%, 28%, 1)` : trunk ? '#475569' : '#b91c1c' });
             text.textContent = words;
             g.appendChild(text);
             layer.appendChild(g);
             try {
                 const bb = measuredTextBox(text);
                 g.insertBefore(szEl('rect', { x: bb.x - 4, y: bb.y - 2, width: bb.width + 8, height: bb.height + 4, rx: 7,
-                    fill: '#ffffff', stroke: zone ? `hsla(${ZONE_HUES[slot]}, 60%, 42%, 0.8)` : '#dc2626', 'stroke-width': 1 }), text);
+                    fill: '#ffffff', stroke: zone ? `hsla(${ZONE_HUES[slot]}, 60%, 42%, 0.8)` : trunk ? '#94a3b8' : '#dc2626', 'stroke-width': 1 }), text);
             } catch (e) { /* getBBox unavailable */ }
         });
     });

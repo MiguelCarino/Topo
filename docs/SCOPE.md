@@ -5133,6 +5133,41 @@ records.
   add a second merge and drift, and Pages serves one branch; the draft
   release is the staging step for the apps.
 
+- **D464. Security zones (2026-12-06).** A zone-based firewall's zones are
+  recorded per device (doc.zones, document v22): a name for some of its
+  interfaces, and rules from zone to zone (`inspect`, `pass` one way, or
+  `drop`, optionally limited to ports written as Allowed Ports are). The
+  plan is docs/security-zones-plan.md; its open questions were taken as it
+  recommended: the interface says "Security zone" (the subnet's shaded area
+  keeps the word "zone"); an interface in no zone passes nothing to or from
+  a zoned one, as on Cisco, and two unzoned ones pass; the Simple views show
+  nothing of it in this round; zones are per device, not site-wide. Between
+  two zones with no rule traffic is dropped; to or from the firewall itself
+  it passes unless a rule to `self` says otherwise; ports that read as no
+  port limit a rule to nothing, never to everything. Which devices lie in a
+  zone is computed from the cables (behind its interfaces, not through the
+  firewall) and never stored. Does A reach B? and the Trace obey the rules
+  and say which firewall refused what; the checks' gateway and DNS walks
+  stay zone-blind, and the zones get checks of their own (an unzoned cabled
+  port counts; a one-way rule with no way back, an empty zone and a device
+  in two zones are notes, the last because the regions cannot tell VLANs
+  apart). A bond's member NICs, where its cables plug in, are in the
+  bond's zone unless listed in one themselves. A zone holds layer-3
+  interfaces: traffic is in the zone of the firewall's interface on the
+  subnet it uses (a sub-interface or VLAN interface on a trunk, a UniFi
+  network's gateway address), the cable's own port deciding only where the
+  firewall has none there, and a port with no address is a trunk, decided
+  per subnet. The importers (Cisco IOS running-config, UniFi Network 9,
+  MikroTik interface lists) say what they could not read as zone rules
+  rather than guess: a Cisco class that is not just ports allows every port,
+  RouterOS's default accept is recorded as allowed. Departures from the plan: a zone's colour is `color` (as a
+  cable's), a slot 0-7; the regions are drawn under the subnet zones (the
+  plan's "under subnet zones and over group frames" cannot be, group frames
+  being over subnet zones); the report's section is its own heading after
+  Addressing with its own tick, not a sub-heading inside Addressing, so
+  unticking Addressing does not hide it. Like the address lists, it is a
+  record: Topo reads and writes no firewall.
+
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A
   site nobody opens keeps its last checks. Having the box work them out
@@ -5158,6 +5193,9 @@ records.
   the link under a device's ways in, and the catalogue's entries.
 - **9m. The desktop app starts them** (D452, and 9g's desktop half): the
   two commands, the buttons, the missing-program link.
+- **9n. Security zones** (D464): format v22 and the model, reach, the
+  editor and search, the map, the checks and the report, the importers and
+  the samples (stages 1-7 of docs/security-zones-plan.md).
 
 ### Also worth having (not in the phases yet)
 
@@ -5872,6 +5910,23 @@ records.
     program was started by a test, and the running app was not driven in
     a desktop session. The Windows and macOS halves (the new console, the
     folders looked in, `open -a`) were not compiled or run here.
+  - [x] 9n. Security zones (2026-12-06; D464), stages 1-7 of
+    docs/security-zones-plan.md. `ZONE_FIELDS` and the verdict helpers
+    (`zoneVerdict`, `zoneConnection`, `zoneRegions`) in `js/model.js`,
+    `schema/topo-v22.json`; the walk's zone firewall in `reachWalk` and
+    `zoneReason` in `js/tracetarget.js`; `js/zones.js` (the dialog, the Zone
+    line, search in `js/query.js`); `js/zonemap.js`; `zoneFindings` in
+    `js/diagnostics.js` and `zonesSection` in `js/report.js`. Suites:
+    `securityzones`, `zonereach`, `zoneeditor`, `zonemap`, `zonechecks`.
+    Stage 6, the importers: the Cisco IOS running-config importer
+    (`configImporter` in `js/importers/cisco.js`), UniFi's zones and
+    policies and MikroTik's interface lists, through `importedZones` in
+    `js/importers/common.js`; `zoneimport`. Stage 7, the samples: the
+    Zone-based Firewall sample (one card, no simple version: a textbook
+    diagram, not a site), Bank Branch's Core Router and the DMZ block with
+    zones (a block's zones follow its copy, `insertBlockNow` in `js/add.js`);
+    `zonesamples`, and the report's GOLD values for bank and zbf. Not done:
+    pfSense/OPNsense, a separate decision in the plan.
   - [x] 9k. The headless monitor (2026-11-17; D448, D455-D460).
     `desktop/monitor` (`src/main.rs`, `src/parts.rs`, the unit file); in
     the app's shared files only `monitorlink.rs` changed (two methods with

@@ -1034,7 +1034,8 @@ function escapeHtml(value) {
 // diagnosis from the same synchronous render; only a fresh pass takes it.
 // (lookupPass itself is declared at the top of this file, ahead of the
 // helpers that read it.)
-const lookupPassRefs = () => [state.nodes, state.links, state.networks, state.groups, state.wifi, state.accepted, state.expectedLife];
+// state.zones too (v22): zoneRegions keeps its answer on the pass.
+const lookupPassRefs = () => [state.nodes, state.links, state.networks, state.groups, state.wifi, state.accepted, state.expectedLife, state.zones];
 function withLookupPass(fn, diag) {
     const outer = lookupPass;
     const refs = lookupPassRefs();
@@ -1057,7 +1058,7 @@ function withLookupPass(fn, diag) {
     // it is asked once per pass rather than once per row or badge.
     // rackLinks: each rack's cables (rackCableLinks), built on first use.
     // locate: each device's locatePath, built on first use.
-    lookupPass = { refs, byId, linkById, at, cidr: new Map(), ips: new Map(), nets: null, eff: new Map(), ifx: new Map(), pairs: null, diag: diag || null, rackLinks: null, locate: null };
+    lookupPass = { refs, byId, linkById, at, cidr: new Map(), ips: new Map(), nets: null, eff: new Map(), ifx: new Map(), pairs: null, diag: diag || null, rackLinks: null, locate: null, zoneRegions: null };
     try { return fn(); } finally { lookupPass = outer; }
 }
 // For code that swaps the document in and must not read the live one's
@@ -1091,6 +1092,7 @@ function lookupPassAddLink(l) {
     lookupPass.diag = null;
     lookupPass.rackLinks = null;
     lookupPass.locate = null;
+    lookupPass.zoneRegions = null;   // a new cable can widen a zone's region
     if (!lookupPass.linkById.has(l.id)) lookupPass.linkById.set(l.id, l);
     const touch = (id) => { const list = lookupPass.at.get(id); if (list) list.push(l); else lookupPass.at.set(id, [l]); };
     touch(l.source);
@@ -5571,9 +5573,18 @@ const zoneById = (id, zones = state.zones) => (zones || []).find((z) => z.id ===
 // The zones of a device (a zone firewall has at least one).
 const zonesOn = (device, zones = state.zones) => (device ? (zones || []).filter((z) => z.device === device.id) : []);
 const isZoneFirewall = (device, zones = state.zones) => zonesOn(device, zones).length > 0;
-// The zone an interface of a device is in, or null.
-const zoneOfIface = (device, ifaceId, zones = state.zones) =>
-    (device && ifaceId ? zonesOn(device, zones).find((z) => (z.members || []).includes(ifaceId)) || null : null);
+// The zone an interface of a device is in, or null. A bond's member NIC (the
+// cables plug into the members, a bond having no socket) is in its bond's
+// zone unless it is listed in one itself: zone bond0, and the cables on e1
+// and e2 are in it, for the walk, the regions and the checks alike.
+function zoneOfIface(device, ifaceId, zones = state.zones) {
+    if (!device || !ifaceId) return null;
+    const own = zonesOn(device, zones);
+    const hit = own.find((z) => (z.members || []).includes(ifaceId));
+    if (hit) return hit;
+    const bond = bondOf(device, ifaceId);
+    return bond ? own.find((z) => (z.members || []).includes(bond.id)) || null : null;
+}
 // Does a rule's ports take this port? A rule with no ports takes every one;
 // with no port asked (any traffic), the rule is said to be limited.
 function zoneRulePorts(rule, port) {
@@ -5602,7 +5613,7 @@ function zoneVerdict(fw, inIface, outIface, port, zones = state.zones) {
     const own = zonesOn(fw, zones);
     const base = { allow: true, reason: 'no-zones', from: null, to: null, rule: null, limited: false };
     if (!own.length) return base;
-    const zoneOf = (id) => (id ? own.find((z) => (z.members || []).includes(id)) || null : ZONE_SELF);
+    const zoneOf = (id) => (id ? zoneOfIface(fw, id, zones) : ZONE_SELF);
     const from = zoneOf(inIface), to = zoneOf(outIface);
     const v = (allow, reason, rule = null, limited = false) => ({ allow, reason, from, to, rule, limited });
     if (from === ZONE_SELF && to === ZONE_SELF) return v(true, 'self');
@@ -5647,16 +5658,34 @@ function zoneRegions(zones = state.zones) {
     if (lookupPass && own && lookupPass.zoneRegions) return lookupPass.zoneRegions;
     const out = new Map();
     (zones || []).forEach((z) => {
-        const fwId = z.device, members = new Set(z.members || []);
+        const fwId = z.device, fw = getNode(fwId);
         const seen = new Set([fwId]), queue = [];
         const reach = (id) => { if (!seen.has(id)) { seen.add(id); queue.push(id); } };
-        linksAtNode(fwId).forEach((l) => { if (members.has(ifaceIdOn(l, fwId))) reach(l.source === fwId ? l.target : l.source); });
+        // The cables on its interfaces (a bond's on its members), when they
+        // have an address: a trunk's carry several zones' subnets.
+        linksAtNode(fwId).forEach((l) => {
+            const end = ifaceIdOn(l, fwId), l3 = end ? l3IfaceFor(fw, end) : null;
+            if (l3 && parseValidCIDR(l3.ip) && zoneOfIface(fw, end, zones) === z) reach(l.source === fwId ? l.target : l.source);
+        });
         for (let i = 0; i < queue.length; i++) {
             const list = out.get(queue[i]) || [];
             if (!list.includes(z)) list.push(z);
             out.set(queue[i], list);
             linksAtNode(queue[i]).forEach((l) => reach(l.source === queue[i] ? l.target : l.source));
         }
+        // And every device with an address on one of its interfaces' subnets
+        // that the cables did not reach (a sub-interface or VLAN interface on
+        // a trunk, a UniFi network): in the zone, and not walked on from, so
+        // one switch fabric carrying several VLANs does not put each VLAN's
+        // devices in every zone.
+        const nets = new Set();
+        ((fw && fw.interfaces) || []).forEach((i) => { if (zoneOfIface(fw, i.id, zones) === z) { const p = parseValidCIDR(i.ip); if (p) nets.add(p.networkStr); } });
+        if (nets.size) state.nodes.forEach((n) => {
+            if (n.id === fwId || seen.has(n.id) || !getValidIps(n).some((p) => nets.has(p.networkStr))) return;
+            const list = out.get(n.id) || [];
+            if (!list.includes(z)) list.push(z);
+            out.set(n.id, list);
+        });
     });
     if (lookupPass && own) lookupPass.zoneRegions = out;
     return out;

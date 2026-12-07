@@ -1,7 +1,8 @@
 // The samples' two versions (js/data.js SIMPLE_SAMPLES, sampleItem and
 // renderLibrary in js/app.js): every sample but the Full Showcase has a
 // simple one, easy to read, and the full one, every feature.
-//   1. the simple versions: the internet and its ISP, one box at the edge, a
+//   1. the simple versions (all but the Full Showcase and the Zone-based
+//      Firewall, a textbook diagram): the internet and its ISP, one box at the edge, a
 //      switch per part of the site, each part its own named subnet (Smart
 //      Home one, the rest more), one or two providers, between three and
 //      fourteen devices, and none of groups, racks, Wi-Fi or dates; each
@@ -24,9 +25,11 @@ window.addEventListener('load', () => { setTimeout(async () => {
 
     // ---- 1. The simple versions ----
     const keys = TEMPLATE_META.map((m) => m.key);
-    const withSimple = keys.filter((k) => k !== 'showcase');
+    // The Zone-based Firewall is a textbook diagram, not a site (no ISP, no
+    // register to simplify): one card, the full version only, as the Showcase.
+    const withSimple = keys.filter((k) => k !== 'showcase' && k !== 'zbf');
     const missing = withSimple.filter((k) => !templatesData[k + SIMPLE_SUFFIX]);
-    ok('every sample but the Full Showcase has a simple version', !missing.length && withSimple.length >= 18 && !templatesData['showcase' + SIMPLE_SUFFIX], missing.join(','));
+    ok('every sample but the Full Showcase and the Zone-based Firewall has a simple version', !missing.length && withSimple.length >= 18 && !templatesData['showcase' + SIMPLE_SUFFIX] && !templatesData['zbf' + SIMPLE_SUFFIX], missing.join(','));
     const bad = [];
     let multi = 0, two = 0;
     withSimple.forEach((k) => {
@@ -57,7 +60,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
        SIMPLE_SAMPLES.house.parts.length === 1 && multi >= 12 && two >= 12, `${multi} with several subnets, ${two} with two providers`);
 
     // ---- 2. The full versions ----
-    const teach = ['errors', 'military', 'offlineLean', 'offlineBalanced', 'offlineExtended'];
+    const teach = ['errors', 'military', 'offlineLean', 'offlineBalanced', 'offlineExtended', 'zbf'];
     const featured = keys.filter((k) => !teach.includes(k)).filter((k) => {
       const d = templatesData[k];
       return !((d.providers || []).length && d.nodes.some((n) => n.inService) && ((d.groups || []).length || (d.wifi || []).length || d.nodes.length >= 8));

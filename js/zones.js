@@ -179,7 +179,7 @@
             change(() => { zone.name = v; });
         };
         const count = document.createElement('span'); count.className = 'al-count';
-        const held = state.nodes.filter((n) => zonesHolding(n).includes(zone)).length;
+        const held = withLookupPass(() => { let n = 0; zoneRegions().forEach((list) => { if (list.includes(zone)) n++; }); return n; });
         count.textContent = tn(held, '1 device behind it', '{n} devices behind it');
         head.append(name, count);
         const box = document.createElement('fieldset');

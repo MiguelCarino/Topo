@@ -190,7 +190,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     };
     const en = snapshot('en');
     ok('the fixture: in English the rows say what the other locales must not',
-       en.trace === 'Trace off' && /Firewall \+ two zones/.test(en.blocks) && en.titles.some((x) => /^Linked to /.test(x))
+       en.trace === 'Trace off' && /Firewall \+ security zones/.test(en.blocks) && en.titles.some((x) => /^Linked to /.test(x))
        && /OUI not in the built-in table/.test(en.mac) && /Randomised or hand-set/.test(en.mac) && /Also on PC-2 \/ eth0/.test(en.mac)
        && /Need exactly 12 hex digits — got 4\./.test(en.mac) && /member of bond0/.test(en.bond) && /— not a site —/.test(en.site)
        && en.toast === 'Gateway node (10.9.9.9) not found in the topology.'
@@ -202,7 +202,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
       ok(`${loc}: the trace status is translated`, !!s.trace && s.trace !== 'Trace off', s.trace);
       ok(`${loc}: the port field's title says the filter is off, translated`,
          s.portTitle === t('Port filter is off — this port is ignored. Toggle Port filter on to apply it.') && s.portTitle !== en.portTitle, s.portTitle);
-      ok(`${loc}: the Blocks tab's blurbs are translated, its names are not`, !s.blocks.includes('Firewall + two zones') && s.blocks.includes('DMZ'));
+      ok(`${loc}: the Blocks tab's blurbs are translated, its names are not`, !s.blocks.includes('Firewall + security zones') && s.blocks.includes('DMZ'));
       // Words, not addresses: an IP field's title is its value in every locale.
       const left = s.titles.filter((x) => words(x) && en.titles.includes(x));
       ok(`${loc}: no English title on the interface rows`, s.titles.length === en.titles.length && left.length === 0, show(left));

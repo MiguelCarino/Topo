@@ -156,7 +156,8 @@ function countDoc(doc, extra = {}) {
         racks: groups.filter((g) => g.kind === 'rack').length,
         wifi: (doc.wifi || []).length,
         providers: (doc.providers || []).length,
-        columns: (doc.columns || []).length
+        columns: (doc.columns || []).length,
+        zones: (doc.zones || []).length
     }, extra);
 }
 
@@ -563,8 +564,54 @@ function importedAddressLists(groups, rules) {
     return { lists, skipped };
 }
 
+// A firewall's security zones as the document's (doc.zones, "Security zones"
+// in js/model.js; docs/SCOPE.md D464). `specs` are { device, zones } with
+// `device` the firewall's id in the imported document and `zones` its
+// { key, name, members, rules }: members interface ids of that device, rules
+// { to, action, ports } with `to` another zone's key or 'self', action
+// 'inspect', 'pass' or 'drop', ports text (absent: every port). A name the
+// device already has (any case) is one zone; a rule to a zone not given is
+// dropped, and so is a second rule for the same pair (the first one counts,
+// as a firewall reads its rules). The ids are sz1, sz2… in the order given,
+// so the same export gives the same zones. -> zones.
+function importedZones(specs) {
+    const out = [];
+    (specs || []).forEach((spec) => {
+        if (!spec || !spec.device) return;
+        const byKey = new Map(), byName = new Map();
+        (spec.zones || []).forEach((z) => {
+            const name = String(z.name || '').trim().slice(0, 40);
+            if (!name) return;
+            const lname = name.toLowerCase();
+            let rec = byName.get(lname);
+            if (!rec) {
+                rec = { id: `sz${out.length + 1}`, name, device: spec.device };
+                byName.set(lname, rec);
+                out.push(rec);
+            }
+            byKey.set(z.key, rec);
+            const members = [...new Set([...(rec.members || []), ...(z.members || []).filter(Boolean)])];
+            if (members.length) rec.members = members;
+        });
+        (spec.zones || []).forEach((z) => {
+            const from = byKey.get(z.key);
+            if (!from) return;
+            (z.rules || []).forEach((r) => {
+                const to = r.to === 'self' ? 'self' : (byKey.get(r.to) || {}).id;
+                if (!to || to === from.id || !['inspect', 'pass', 'drop'].includes(r.action)) return;
+                if ((from.rules || []).some((x) => x.to === to)) return;
+                const rule = { to, action: r.action };
+                const ports = String(r.ports || '').trim();
+                if (ports && r.action !== 'drop') rule.ports = ports.slice(0, 200);
+                (from.rules || (from.rules = [])).push(rule);
+            });
+        });
+    });
+    return out;
+}
+
 window.TopoImportCommon = {
-    addressLists: importedAddressLists,
+    addressLists: importedAddressLists, zones: importedZones,
     SECRET_KEY_RE, isSecretKey, decodeText, looksBinary, parseJsonValues, csvTable, headerKey, macText, cidrText,
     idMaker, sourceTag, layout, finish, countDoc, issue, typeFromWords, groupKindFromWords, colorName, colorHex,
     isIp, builder, withoutNodes, dateColumn, aliasedTable, maskBits

@@ -52,7 +52,14 @@ const NOTE_TEXT = {
     'sections-not-read': '{file}: sections not read: {list}.',
     'uplinks-skipped': '{n} ports look like uplinks (more than 3 addresses, a port-channel or a CDP neighbour), so their addresses were left out: {list}.',
     'port-two-vlans': 'Ports seen in two VLANs take the VLAN with more addresses; the other is carried tagged: {list}.',
-    'dates-ambiguous': '{file}: the dates in "{column}" could be day-first or month-first, so they were left empty.'
+    'dates-ambiguous': '{file}: the dates in "{column}" could be day-first or month-first, so they were left empty.',
+    'zone-class-all': 'Classes that are not just ports (an access list, a whole protocol, ICMP) are kept as allowing every port: {list}.',
+    'zone-from-self': 'Rules from the router itself are not recorded; Topo lets it reach every zone: {list}.',
+    'zone-rules-skipped': '{n} firewall rules match more than zones (addresses, single interfaces, connection states), so they were not read as zone rules.',
+    'zone-default-accept': 'MikroTik lets through what no rule drops, so these pairs are recorded as allowed: {list}.',
+    'zone-policies-skipped': '{n} zone policies name particular addresses, devices or networks, so they were not read as zone rules.',
+    'zone-policies-later': 'More than one policy runs between these zones; the first one counts: {list}.',
+    'zone-gateway-made': 'No gateway was in these files, so the zones were put on a new device, Gateway.'
 };
 // This computer's information lines (js/thiscomputer.js, D166): shown in
 // the review, never added. The gateway written on the PC is in its facts
@@ -76,7 +83,7 @@ const REFUSED_TEXT = {
     binary: 'Not a file Topo can read.'
 };
 const COUNT_LABELS = [['devices', 'Devices'], ['interfaces', 'Interfaces'], ['cables', 'Cables'], ['subnets', 'Subnets'], ['vlans', 'VLANs'], ['groups', 'Groups'],
-    ['racks', 'Racks'], ['wifi', 'Wi-Fi networks'], ['providers', 'Providers'], ['columns', 'Custom columns']];
+    ['racks', 'Racks'], ['wifi', 'Wi-Fi networks'], ['providers', 'Providers'], ['columns', 'Custom columns'], ['zones', 'Security zones']];
 
 // The sentence of a warning or note.
 function issueText(x) {
