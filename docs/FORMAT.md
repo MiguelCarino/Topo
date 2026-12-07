@@ -1,8 +1,8 @@
-# The Topo file format (document version 21)
+# The Topo file format (document version 22)
 
 This is the published description of the files Topo writes and reads, for
 anyone writing another tool that reads or produces them. The machine-readable
-schema is [`schema/topo-v21.json`](../schema/topo-v21.json) (JSON Schema 2020-12),
+schema is [`schema/topo-v22.json`](../schema/topo-v22.json) (JSON Schema 2020-12),
 and a server backup is described by [`schema/topo-backup-v1.json`](../schema/topo-backup-v1.json).
 Every sample network, built-in block, migrated old document and importer result
 is checked against the schema by `tests/suites/formatschema.js`, and a new field
@@ -16,14 +16,14 @@ is right and this page is a bug.
 - Plain JSON, UTF-8, saved with the extension `.json`. The media type is
   `application/vnd.carino.topo+json`.
 - The first key is `"$schema"`, the address of the schema for the document
-  version it was written at: `https://topo.carino.systems/schema/topo-v21.json`.
+  version it was written at: `https://topo.carino.systems/schema/topo-v22.json`.
   Readers ignore it, and nothing fetches it. A file without it still opens.
 - File names are `topo_<organization>_<site>_<date>[_<kind>].json`, each part
   lower case, accents folded, other scripts kept, `_` inside a part turned into
   `-`, empty parts left out (`topo_acme_casa-roma_2026-11-09.json`). `network`
   stands in when there is nothing, `networks` for a binder naming no single
   organization. A browser's ` (1)` suffix is not part of the name.
-- The document carries its version in `v` (21 here). A reader migrates an
+- The document carries its version in `v` (22 here). A reader migrates an
   older one on opening (section 10). A document from a newer Topo is opened
   read-only and is never re-saved by an older build, because saving it would
   drop what the newer build added.
@@ -35,8 +35,8 @@ Three outer shapes, recognised by `kind`:
 **One network** (Back up this network):
 
 ```json
-{ "$schema": "https://topo.carino.systems/schema/topo-v21.json",
-  "kind": "nettopology", "version": 1, "name": "Casa Roma", "doc": { "v": 21, "nodes": [], "links": [] } }
+{ "$schema": "https://topo.carino.systems/schema/topo-v22.json",
+  "kind": "nettopology", "version": 1, "name": "Casa Roma", "doc": { "v": 22, "nodes": [], "links": [] } }
 ```
 
 `version` is the envelope's own version (1). `name` is the network's name in the
@@ -98,6 +98,7 @@ empty one is not written), except `nodes` and `links`.
 | `wifi` | Wi-Fi networks. |
 | `providers` | Who is responsible for what (at most 100). |
 | `lists` | Address lists (v21, at most 64): names for sets of addresses and what each may not reach. See below. |
+| `zones` | Security zones (v22, at most 64): a zone-based firewall's zones and the rules between them. See below. |
 | `watch` | Watched addresses (v20, at most 64): addresses checked beside the devices. |
 | `accepted` | Findings accepted with a reason: `{ check, scope, nodeIds, linkIds, reason, until }`. |
 | `pinned` | Findings pinned with a note: `{ check, scope, nodeIds, linkIds, note }`. |
@@ -295,6 +296,31 @@ A device is in a list when one of its addresses is a member or lies in a member
 subnet. A rule lives on the list the traffic comes from. A reference to a list the
 document lacks, or to the list itself, is dropped on reading.
 
+### Security zones (`zones`, v22)
+
+A zone-based firewall's zones, as Cisco IOS, UniFi, pfSense and others have them:
+names for some interfaces of one device (the firewall), and what may go from one
+zone to another through it. Like the address lists, a record of what the firewall
+is set to do: Topo reads and writes no firewall. Zones are per device, so two
+firewalls' `INSIDE` are two zones.
+
+| Key | Meaning |
+|---|---|
+| `id` | Stable id, `sz` and a number. Never `self`. |
+| `name` | What the zone is (`INSIDE`, `OUTSIDE`, `DMZ`), at most 40 characters. Required, and unique on its device whatever the case: a second zone of the same name is dropped. |
+| `device` | The firewall's device id. Required: a zone whose device the document lacks is dropped. |
+| `members` | Ids of that device's interfaces, at most 64. An interface is in one zone at most: a second claim on it is dropped, as is an id the device does not have. |
+| `rules` | At most 64 of `{ to, action, ports }`, one per `to`. `to` is another zone of the same device, or `"self"` for the firewall itself. `action` is `inspect` (allowed, and the replies come back), `pass` (allowed one way only) or `drop`. `ports` limits an allowed rule to some ports, written as a device's Allowed Ports are (`80, 443, dns`, `1000-2000`, `udp/53`); absent, every port. A rule to a zone the device lacks, or to the zone itself, is dropped. |
+| `color` | A slot of the subnet zones' palette, 0 to 7, for the map. Absent: one is chosen. |
+| `notes` | Free text. |
+
+What it means, on the firewall: traffic in and out through the same zone passes;
+between two zones it follows the rule on the zone it comes from, and a pair with no
+rule is dropped. An interface in no zone passes nothing to or from a zoned one (as
+Cisco does), and two interfaces in no zone pass as on any router. Traffic to or
+from the firewall itself passes unless a rule to `"self"` says otherwise. Ports
+written that read as no port at all limit a rule to nothing, never to everything.
+
 ## 4. Ids
 
 - Ids are text. Topo mints `n_…`, `i…`, `l_…`, `net_…`, `g_…`, `wf_…`, `pv_…`
@@ -414,7 +440,8 @@ reviewed.
   address, name; interfaces (inside a matched device) by id, MAC, address, a
   unique name; cables by id, then by both ends and their ports; subnets by id,
   then range; groups by id, then path (Building / Floor / Room / Rack); Wi-Fi by
-  id, then SSID; providers, searches and columns by id, then name. An ambiguous
+  id, then SSID; providers, searches and columns by id, then name; security
+  zones by id, then their device and name. An ambiguous
   match is asked, never guessed.
 - **Two-way** (no common copy): something only in the copy is added; nothing is
   ever removed; a field empty on one side takes the other; a field that differs
@@ -452,18 +479,19 @@ reviewed.
 | 19 | The log's `decision` entries: an owner's answer on a provider's visit; a device's answer checks (`checks`) and availability target (`target`); a provider's `target` and `targetHours`; outages (`kind: "outage"` incidents) and their `incident` events; a visit's `monitoring` section. Nothing converts: a v18 document only changes its `v`. |
 | 20 | Watched addresses (`watch`); a device's `outage` (Record only); an incident's `watchIds` and an outage's `recordOnly`. Nothing converts: a v19 document only changes its `v`. |
 | 21 | Five kinds of link that carry no IP (`thread`, `zigbee`, `zwave`, `bluetooth`, `serial`); a cable's `uplink`; a device's `icon` and `access`; the address lists (`lists`). Nothing converts: a v20 document only changes its `v`. |
+| 22 | Security zones (`zones`). Nothing converts: a v21 document only changes its `v`. |
 
 ## 11. Writing files for Topo
 
-- Write `$schema` first and `v: 21`. Leave out what you do not know; do not
+- Write `$schema` first and `v: 22`. Leave out what you do not know; do not
   write empty strings for absent facts where the table says "omitted".
 - Give every record an id, and make references by id. If your records have
   stable keys of their own, use them (prefixed with your tool's name) so a
   second import updates the first.
 - Addresses always carry their prefix length.
 - Never put passwords or keys in any field: a network file travels.
-- Validate against `schema/topo-v21.json`. Topo reads anything the schema
+- Validate against `schema/topo-v22.json`. Topo reads anything the schema
   allows, and a file it opens is what it will save back, so a key the schema
   does not list is dropped.
 - A newer version of this format will have a new schema address
-  (`topo-v21.json`); Topo opens a newer document read-only.
+  (`topo-v22.json`); Topo opens a newer document read-only.

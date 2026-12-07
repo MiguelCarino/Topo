@@ -5449,6 +5449,193 @@ function listBlockBetween(a, b, lists = state.lists) {
     }
     return null;
 }
+// ---- Security zones (document v22, docs/security-zones-plan.md) ----
+// A zone-based firewall's zones, as Cisco IOS, UniFi, pfSense and the rest
+// have them: names given to some interfaces of one device (the firewall:
+// any router, firewall, L3 switch or edge gateway), and what may go from one
+// zone to another through it. Like the address lists, it documents the
+// firewall; Topo reads and writes none. Per device: two firewalls' INSIDE
+// are two zones. doc.zones, at most ZONE_MAX, each:
+//   id        'sz' and a number, stable
+//   name      what it is (INSIDE, OUTSIDE, DMZ), unique on its device
+//             whatever the case
+//   device    the firewall's device id
+//   members   interface ids on that device, at most ZONE_MEMBERS_MAX; an
+//             interface is in one zone at most
+//   rules     [{ to, action, ports }], at most ZONE_RULES_MAX, one per `to`:
+//             `to` a zone of the same device, or 'self' (the firewall
+//             itself); `action` 'inspect' (allowed, and the replies come
+//             back), 'pass' (allowed one way only) or 'drop'; `ports` the
+//             Allowed Ports text it is limited to (absent: every port)
+//   color     a slot of the subnet zones' palette (0 to 7), for the map
+//   notes     free text
+// A rule lives on the zone the traffic comes from, as a list's does. What it
+// means (zoneVerdict, below): within one zone, traffic passes; between two
+// zones, by their rule, and a pair with no rule is dropped; an interface in
+// no zone passes nothing to or from a zoned one (Cisco's behaviour), and two
+// unzoned interfaces pass as on any router; to or from the firewall itself,
+// it passes unless a rule to 'self' says otherwise.
+const ZONE_MAX = 64;
+const ZONE_MEMBERS_MAX = 64;
+const ZONE_RULES_MAX = 64;
+const ZONE_NAME_MAX = 40;
+const ZONE_PORTS_MAX = 200;
+const ZONE_ACTIONS = ['inspect', 'pass', 'drop'];
+const ZONE_COLORS = 8;   // ZONE_INKS / ZONE_HUES in js/ui.js
+const ZONE_SELF = 'self';
+function asZoneRefs(v, max) {
+    if (!Array.isArray(v)) return undefined;
+    const out = [];
+    v.forEach((r) => { const x = asGroupRef(r); if (x && !out.includes(x) && out.length < max) out.push(x); });
+    return out.length ? out : undefined;
+}
+const asZoneMembers = (v) => asZoneRefs(v, ZONE_MEMBERS_MAX);
+// One rule: a target and an action it knows, or nothing. Ports are kept as
+// written (trimmed), as a device's Allowed Ports are: text that reads as no
+// port at all limits the rule to nothing (zoneVerdict), never to everything.
+function asZoneRule(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const to = asGroupRef(v.to);
+    const action = typeof v.action === 'string' ? v.action.trim().toLowerCase() : '';
+    if (!to || !ZONE_ACTIONS.includes(action)) return undefined;
+    const ports = typeof v.ports === 'string' || typeof v.ports === 'number' ? String(v.ports).trim().slice(0, ZONE_PORTS_MAX) : '';
+    return ports && action !== 'drop' ? { to, action, ports } : { to, action };
+}
+function asZoneRules(v) {
+    if (!Array.isArray(v)) return undefined;
+    const out = [];
+    v.forEach((r) => { const x = asZoneRule(r); if (x && !out.some((o) => o.to === x.to) && out.length < ZONE_RULES_MAX) out.push(x); });
+    return out.length ? out : undefined;
+}
+const asZoneColor = (v) => {
+    const n = typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : v;
+    return Number.isInteger(n) && n >= 0 && n < ZONE_COLORS ? n : undefined;
+};
+const ZONE_FIELDS = [
+    { key: 'id', kind: 'raw', read: (v) => { const x = asGroupRef(v); return x && x !== ZONE_SELF ? x : nextId('sz'); }, label: 'ID' },
+    { key: 'name', kind: 'raw', read: providerLine(ZONE_NAME_MAX), write: providerLine(ZONE_NAME_MAX), label: 'Name' },
+    { key: 'device', kind: 'raw', read: asGroupRef, write: asGroupRef, label: 'Firewall' },
+    { key: 'members', kind: 'raw', read: asZoneMembers, write: asZoneMembers, label: 'Interfaces' },
+    { key: 'rules', kind: 'raw', read: asZoneRules, write: asZoneRules, label: 'Rules' },
+    { key: 'color', kind: 'raw', read: asZoneColor, write: asZoneColor, label: 'Colour' },
+    { key: 'notes', kind: 'raw', read: providerNotes, write: providerNotes, label: 'Notes' }
+];
+// Load, after the devices: coerced, one per id, a name and a device the
+// document has required, a name once per device (whatever the case), at
+// most ZONE_MAX. A member that is no interface of the device, or is already
+// in another of its zones, is dropped; so is a rule to a zone the device
+// lacks, or to the zone itself.
+function normalizeZones(list, nodes = state.nodes) {
+    const byId = new Map((nodes || []).map((n) => [n.id, n]));
+    const names = new Set();
+    const out = keepIdsUnique((Array.isArray(list) ? list : [])
+        .filter((z) => z && typeof z === 'object' && !Array.isArray(z))
+        .map((z) => readFields(ZONE_FIELDS, z))
+        .filter((z) => !!z.name && byId.has(z.device))
+        .filter((z) => { const k = `${z.device}\u0000${z.name.toLowerCase()}`; if (names.has(k)) return false; names.add(k); return true; })
+        .slice(0, ZONE_MAX), 'sz');
+    const taken = new Set();
+    out.forEach((z) => {
+        const ifaces = new Set((byId.get(z.device).interfaces || []).map((i) => i.id));
+        const kept = (z.members || []).filter((id) => ifaces.has(id) && !taken.has(`${z.device}\u0000${id}`));
+        kept.forEach((id) => taken.add(`${z.device}\u0000${id}`));
+        if (kept.length) z.members = kept; else delete z.members;
+    });
+    out.forEach((z) => {
+        if (!z.rules) return;
+        const peers = new Set(out.filter((o) => o.device === z.device && o.id !== z.id).map((o) => o.id));
+        const kept = z.rules.filter((r) => r.to === ZONE_SELF || peers.has(r.to));
+        if (kept.length) z.rules = kept; else delete z.rules;
+    });
+    return out;
+}
+// Save: no key when there are none (a v21 document's shape). Given the
+// devices, a zone whose device has gone since, and a member that is no
+// longer one of its interfaces, are not written.
+function serializeZones(list, nodes) {
+    if (!list || !list.length) return undefined;
+    const byId = nodes ? new Map(nodes.map((n) => [n.id, n])) : null;
+    const out = list.filter((z) => !byId || byId.has(z.device)).map((z) => {
+        const rec = writeFields(ZONE_FIELDS, z);
+        if (byId && rec.members) {
+            const ifaces = new Set((byId.get(z.device).interfaces || []).map((i) => i.id));
+            const kept = rec.members.filter((id) => ifaces.has(id));
+            rec.members = kept.length ? kept : undefined;
+        }
+        return rec;
+    });
+    return out.length ? out : undefined;
+}
+const zoneLabel = (z) => (z && (z.name || z.id)) || '';
+const zoneById = (id, zones = state.zones) => (zones || []).find((z) => z.id === id) || null;
+// The zones of a device (a zone firewall has at least one).
+const zonesOn = (device, zones = state.zones) => (device ? (zones || []).filter((z) => z.device === device.id) : []);
+const isZoneFirewall = (device, zones = state.zones) => zonesOn(device, zones).length > 0;
+// The zone an interface of a device is in, or null.
+const zoneOfIface = (device, ifaceId, zones = state.zones) =>
+    (device && ifaceId ? zonesOn(device, zones).find((z) => (z.members || []).includes(ifaceId)) || null : null);
+// Does a rule's ports take this port? A rule with no ports takes every one;
+// with no port asked (any traffic), the rule is said to be limited.
+function zoneRulePorts(rule, port) {
+    if (!rule || !rule.ports) return { ok: true, limited: false };
+    const allowed = parsePortExpression(rule.ports);
+    if (port === undefined || port === null || port === '') return { ok: allowed.length > 0, limited: true };
+    const asked = parsePortExpression(String(port));
+    return { ok: asked.length > 0 && asked.some((q) => allowed.some((a) => portEntriesMatch(q, a))), limited: true };
+}
+// What a zone firewall does with traffic in through one of its interfaces
+// and out through another, one way. inIface null: from the firewall itself;
+// outIface null: to it. port: a port or service ('443', 'tcp/22', 'dns'),
+// or nothing for any traffic. Pure: the zones are passed or read from state.
+// -> { allow, reason, from, to, rule, limited }
+//   reason  'no-zones'   the device has no zones: nothing to say
+//           'unzoned'    both ends in no zone: passes, as on any router
+//           'self'       to or from the firewall, no rule against it
+//           'same-zone'  in and out in one zone
+//           'zone-gap'   one end in a zone, the other in none: dropped
+//           'no-rule'    two zones with no rule for the pair: dropped
+//           'rule'       the pair's rule (allow by its action)
+//           'port'       the pair's rule, which does not take this port
+//   from, to  the zones (a zone record, 'self', or null for no zone)
+//   limited   the rule allows some ports only (rule.ports)
+function zoneVerdict(fw, inIface, outIface, port, zones = state.zones) {
+    const own = zonesOn(fw, zones);
+    const base = { allow: true, reason: 'no-zones', from: null, to: null, rule: null, limited: false };
+    if (!own.length) return base;
+    const zoneOf = (id) => (id ? own.find((z) => (z.members || []).includes(id)) || null : ZONE_SELF);
+    const from = zoneOf(inIface), to = zoneOf(outIface);
+    const v = (allow, reason, rule = null, limited = false) => ({ allow, reason, from, to, rule, limited });
+    if (from === ZONE_SELF && to === ZONE_SELF) return v(true, 'self');
+    if (from === ZONE_SELF) return v(true, 'self');
+    if (to === ZONE_SELF) {
+        const rule = from ? (from.rules || []).find((r) => r.to === ZONE_SELF) : null;
+        if (!rule) return v(true, 'self');
+        if (rule.action === 'drop') return v(false, 'rule', rule);
+        const p = zoneRulePorts(rule, port);
+        return p.ok ? v(true, 'rule', rule, p.limited) : v(false, 'port', rule, true);
+    }
+    if (!from && !to) return v(true, 'unzoned');
+    if (!from || !to) return v(false, 'zone-gap');
+    if (from === to) return v(true, 'same-zone');
+    const rule = (from.rules || []).find((r) => r.to === to.id);
+    if (!rule) return v(false, 'no-rule');
+    if (rule.action === 'drop') return v(false, 'rule', rule);
+    const p = zoneRulePorts(rule, port);
+    return p.ok ? v(true, 'rule', rule, p.limited) : v(false, 'port', rule, true);
+}
+// A connection through a zone firewall: there and, for the replies, back.
+// 'inspect' lets the replies back on its own; 'pass' is one way, so the
+// replies need a rule of their own the other way, any port (they come from
+// the service's port, to whatever the client used).
+// -> zoneVerdict's answer for the way there; when that allows and the way
+// back does not, { allow: false, reason: 'no-return', back } instead.
+function zoneConnection(fw, inIface, outIface, port, zones = state.zones) {
+    const there = zoneVerdict(fw, inIface, outIface, port, zones);
+    if (!there.allow || !there.rule || there.rule.action !== 'pass') return there;
+    const back = zoneVerdict(fw, outIface, inIface, undefined, zones);
+    if (back.allow) return there;
+    return Object.assign({}, there, { allow: false, reason: 'no-return', back });
+}
 const makeWatch = (fields) => readFields(WATCH_FIELDS, Object.assign({ id: nextId('wa') }, fields));
 const watchById = (id, list = state.watch) => (id ? (list || []).find((w) => w.id === id) || null : null);
 // What a watched address is called: its name, else its address.
@@ -6685,7 +6872,7 @@ function decisionLogEntry({ id, at, visits, incidentId, providerId, provider, vi
     return normalizeLogEntry({ id, at, kind: 'decision', visits, incidentId, providerId, provider, visitBy, by, result, outcome, note, file, summary });
 }
 
-const DOC_VERSION = 21;
+const DOC_VERSION = 22;
 
 // ---- What a Topo file says it is ----
 // Every .json Topo writes (a network's back-up, a binder) opens with a
@@ -6720,7 +6907,7 @@ function withTopoSchema(payload) {
 const DOC_VERSION_RE = /^\s*[1-9]\d*\s*$/;
 const isDocShape = (doc) => !!doc && typeof doc === 'object' && !Array.isArray(doc)
     && (doc.v === undefined || (Number.isInteger(doc.v) && doc.v >= 1) || (typeof doc.v === 'string' && DOC_VERSION_RE.test(doc.v)))
-    && ['nodes', 'links', 'networks', 'groups', 'wifi', 'annotations', 'columns', 'pinned', 'accepted', 'searches', 'log', 'prior', 'incidents', 'watch', 'lists'].every((k) => doc[k] === undefined || Array.isArray(doc[k]));
+    && ['nodes', 'links', 'networks', 'groups', 'wifi', 'annotations', 'columns', 'pinned', 'accepted', 'searches', 'log', 'prior', 'incidents', 'watch', 'lists', 'zones'].every((k) => doc[k] === undefined || Array.isArray(doc[k]));
 
 // A version written as text ("14", a hand-edited file) is that version.
 const docVersionOf = (doc) => {
@@ -6898,7 +7085,11 @@ const MIGRATIONS = [
     // lists (doc.lists, added in 9h before v21 was released). A v20 document has
     // none of them: nothing to convert. Older builds open a v21 document
     // read-only.
-    { from: 20, to: 21, run: (doc) => ({ ...doc, v: 21 }) }
+    { from: 20, to: 21, run: (doc) => ({ ...doc, v: 21 }) },
+    // v22 (docs/security-zones-plan.md): the security zones (doc.zones). A
+    // v21 document has none: nothing to convert. Older builds open a v22
+    // document read-only.
+    { from: 21, to: 22, run: (doc) => ({ ...doc, v: 22 }) }
 ];
 
 // The v2 interface zone flags of `src`, put back on the same node as written.

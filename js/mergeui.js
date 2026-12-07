@@ -78,6 +78,7 @@ const MERGE_REF_FIELDS = {
     wifi: { network: 'networks' },
     watch: { via: 'nodes', group: 'groups', providers: 'providers' },
     lists: { blocked: 'lists', allowed: 'lists' },
+    zones: { device: 'nodes' },
     incidents: { nodeIds: 'nodes', groupId: 'groups', watchIds: 'watch', routedTo: 'providers' }
 };
 // Labels for fields no descriptor list names.

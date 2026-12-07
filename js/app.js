@@ -1348,7 +1348,7 @@ function serializeDoc() {
     // (v16): the saved searches, through SEARCH_FIELDS, no key when none.
     // And `log` (v17): the network log, through LOG_FIELDS, last, no key
     // when it is empty (js/model.js "Network log").
-    return { v: DOC_VERSION, nodes: state.nodes.map(serializeNode), links: state.links.map(serializeLink), networks: serializeNetworks(state.networks), groups: serializeGroups(state.groups), wifi: serializeWifi(state.wifi), providers: serializeProviders(state.providers), watch: serializeWatch(state.watch), lists: serializeLists(state.lists), accepted: serializeAccepted(state.accepted), pinned: serializePinned(state.pinned), expectedLife: serializeExpectedLife(state.expectedLife), annotations: state.annotations.length ? state.annotations.map(serializeAnnotation) : undefined, report: serializeReportMeta(state.report), columns: serializeCustomColumns(state.columns), tableView: serializeTableView(state.tableView), searches: serializeSearches(state.searches), incidents: serializeIncidents(state.incidents), log: serializeLog(state.log) };
+    return { v: DOC_VERSION, nodes: state.nodes.map(serializeNode), links: state.links.map(serializeLink), networks: serializeNetworks(state.networks), groups: serializeGroups(state.groups), wifi: serializeWifi(state.wifi), providers: serializeProviders(state.providers), watch: serializeWatch(state.watch), lists: serializeLists(state.lists), zones: serializeZones(state.zones, state.nodes), accepted: serializeAccepted(state.accepted), pinned: serializePinned(state.pinned), expectedLife: serializeExpectedLife(state.expectedLife), annotations: state.annotations.length ? state.annotations.map(serializeAnnotation) : undefined, report: serializeReportMeta(state.report), columns: serializeCustomColumns(state.columns), tableView: serializeTableView(state.tableView), searches: serializeSearches(state.searches), incidents: serializeIncidents(state.incidents), log: serializeLog(state.log) };
 }
 function encodeDoc(doc) { return btoa(encodeURIComponent(JSON.stringify(doc))); }
 
@@ -2106,6 +2106,8 @@ function loadDocState(doc) {
     state.watch = normalizeWatch(d.watch, { nodes: state.nodes, groups: state.groups, providers: state.providers });
     // The address lists (v21): they name addresses, not records, so nothing to resolve.
     state.lists = normalizeLists(d.lists);
+    // The security zones (v22) after the devices whose interfaces they hold.
+    state.zones = normalizeZones(d.zones, state.nodes);
     state.accepted = normalizeAccepted(d.accepted);
     state.pinned = normalizePinned(d.pinned);
     // After the devices and cables they name: an id the file does not hold
@@ -2147,7 +2149,7 @@ function loadDocState(doc) {
 // list: a key one of them forgot (the log was the risk) would leave the
 // borrowed document's in the open one, and the next save would write it
 // into the open card.
-const DOC_STATE_KEYS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'accepted', 'pinned', 'expectedLife', 'columns', 'tableView', 'searches', 'annotations', 'report', 'log', 'incidents'];
+const DOC_STATE_KEYS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'zones', 'accepted', 'pinned', 'expectedLife', 'columns', 'tableView', 'searches', 'annotations', 'report', 'log', 'incidents'];
 function holdDocState() {
     const held = {};
     DOC_STATE_KEYS.forEach((k) => { held[k] = state[k]; });
