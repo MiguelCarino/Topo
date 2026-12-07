@@ -3099,17 +3099,11 @@ function validateTopology(diag) {
     pill.classList.toggle('bad', worst === 'bad');
 }
 
-// The tab, from the pill, the A key or a test. On a phone the rail is a
-// drawer (carino-ui.js), opened through its own toggle so the drawer's
-// aria-expanded stays honest.
+// The tab, from the pill, the A key or a test; on a phone, in the opened
+// drawer (TopoRail, js/state.js).
 function openFindingsTab() {
     if (isReduced()) return;
-    showConfigTab('findings');
-    const ws = document.querySelector('.topo-ws');
-    if (ws && mqMatches(DRAWER_MQ) && !ws.classList.contains('drawer-open')) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.reveal('findings');
 }
 // Straight to one finding's line (from a port's tip in the rack view): the
 // tab opened, its group unfolded (for this visit, as a click on its head
@@ -3195,11 +3189,7 @@ const findingsTabShown = () => document.getElementById('findTabBtn')?.getAttribu
 // On a phone the drawer covers the map: a line clicked there closes it, so
 // the device it centres on is in sight.
 function showFindingOnMap(target) {
-    const ws = document.querySelector('.topo-ws');
-    if (ws && ws.classList.contains('drawer-open') && mqMatches(DRAWER_MQ)) {
-        const toggle = document.querySelector('[data-ws-toggle]');
-        if (toggle) toggle.click();
-    }
+    TopoRail.conceal();
     focusOnMap(target);
 }
 

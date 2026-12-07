@@ -240,6 +240,36 @@ const PHONE_LAYOUT_MQ = '(max-width: 640px), (max-height: 500px) and (max-width:
 const NAV_AWAY_MQ = '(max-width: 900px) and (pointer: coarse), (max-height: 500px) and (max-width: 932px) and (pointer: coarse)';
 function mqMatches(q) { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } }
 
+// ---- The rail, opened and closed from code ----
+// In the drawer's layout (DRAWER_MQ) the rail is carino-ui.js's drawer, which
+// opens and closes only on a click of its [data-ws-toggle] (the handy bar's ☰,
+// js/mobile.js), so that aria-expanded stays in step. Every "show this in the
+// panel" and every "get the drawer off the map" goes through these two:
+//   TopoRail.reveal(tab)  the panel on that tab (when given), and the drawer
+//                         opened if the rail is one. A docked rail is always
+//                         in sight, so only the tab changes there.
+//   TopoRail.conceal()    the drawer closed if it is open. A docked rail stays.
+// The desktop's Collapse and Peek are meant to go through the same two
+// (docs/ui-workflow-review.md, item 5).
+const TopoRail = {
+    isDrawer: () => mqMatches(DRAWER_MQ),
+    isOpen() {
+        const ws = document.querySelector('.topo-ws');
+        return !!(ws && ws.classList.contains('drawer-open'));
+    },
+    _toggle() {
+        const toggle = document.querySelector('[data-ws-toggle]');
+        if (toggle) toggle.click();
+    },
+    reveal(tab) {
+        if (tab && typeof showConfigTab === 'function') showConfigTab(tab);
+        if (TopoRail.isDrawer() && !TopoRail.isOpen()) TopoRail._toggle();
+    },
+    conceal() {
+        if (TopoRail.isOpen()) TopoRail._toggle();
+    },
+};
+
 // ---- Where this page lives, for links that leave it ----
 // A share link or a label's QR code points at this page when it is served
 // over http(s) (topo.carino.systems, or an intranet copy such as Offline's

@@ -87,6 +87,14 @@ window.addEventListener('load', () => { setTimeout(async () => {
     window.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     await tick();
 
+    // ---- TopoRail on the docked rail: the tab only, no drawer ----
+    TopoRail.reveal('diagnostics');
+    ok('TopoRail.reveal on a desktop changes the tab and opens no drawer', el('diagTabBtn').getAttribute('aria-selected') === 'true'
+       && !document.querySelector('.topo-ws').classList.contains('drawer-open'));
+    TopoRail.conceal();
+    ok('and conceal leaves the docked rail in sight', !document.querySelector('.topo-ws').classList.contains('drawer-open') && rail.getBoundingClientRect().width > 0);
+    el('configTabBtn').click();
+
     // ---- 5. Translated ----
     const I = window.CarinoI18N;
     ['es', 'pt-BR', 'ja', 'ru'].forEach((loc) => ok(`'Close controls' in ${loc}`, I.has(loc, 'Close controls')));
