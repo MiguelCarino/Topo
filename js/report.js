@@ -3337,6 +3337,13 @@ function renderReportDialog() {
     renderReportSearches(true);
 }
 
+// The header as the dialog opened with it: a click on the backdrop closes
+// the dialog only while nothing was typed there (js/app.js), since the
+// header is stored only on Download or Print and the backdrop is a thin
+// strip round the preview, easy to hit by mistake.
+let _reportFieldsAtOpen = null;
+const reportHeaderEdited = () => _reportFieldsAtOpen !== null && JSON.stringify(readReportFields()) !== _reportFieldsAtOpen;
+
 function openReportDialog(mode) {
     const dialog = document.getElementById('reportDialog');
     if (!dialog) return;
@@ -3359,6 +3366,7 @@ function openReportDialog(mode) {
     // The PDF | HTML switch above the file name (reportFormat).
     mountReportFormat(dialog, syncReportFormat);
     renderReportDialog();
+    _reportFieldsAtOpen = JSON.stringify(readReportFields());
     dropReportPreview();
     dialog.classList.remove('hidden');
     // Site is the first thing typed, except on a touch screen, where the
