@@ -50,6 +50,8 @@ function sniff(file) {
     const name = String(file.name || '').toLowerCase();
     if (/\.unf$/.test(name)) return { kind: 'refused', reason: 'unifi-backup' };
     if (/\.cfg$/.test(name) && (C.looksBinary(file.bytes) || !file.text)) return { kind: 'refused', reason: 'omada-backup' };
+    // pfSense's and OPNsense's encrypted backup: base64 between two markers.
+    if (/^\s*-{3,}\s*BEGIN config\.xml\s*-{3,}/.test(String(file.text || '').slice(0, 400))) return { kind: 'refused', reason: 'pfsense-encrypted' };
     if (C.looksBinary(file.bytes)) return { kind: 'unknown', reason: 'binary' };
     const values = C.parseJsonValues(file.text);
     if (values && values.length === 1) {

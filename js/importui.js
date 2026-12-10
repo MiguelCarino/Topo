@@ -56,6 +56,7 @@ const NOTE_TEXT = {
     'zone-class-all': 'Classes that are not just ports (an access list, a whole protocol, ICMP) are kept as allowing every port: {list}.',
     'zone-from-self': 'Rules from the router itself are not recorded; Topo lets it reach every zone: {list}.',
     'zone-rules-skipped': '{n} firewall rules match more than zones (addresses, single interfaces, connection states), so they were not read as zone rules.',
+    'zone-floating-skipped': '{n} floating rules were not read: one can apply to several interfaces, either way, so it is no rule between two zones.',
     'zone-default-accept': 'MikroTik lets through what no rule drops, so these pairs are recorded as allowed: {list}.',
     'zone-policies-skipped': '{n} zone policies name particular addresses, devices or networks, so they were not read as zone rules.',
     'zone-policies-later': 'More than one policy runs between these zones; the first one counts: {list}.',
@@ -80,6 +81,7 @@ const PART_LABELS = { wired: 'Clients (wired)', wireless: 'Clients (wireless)', 
 const REFUSED_TEXT = {
     'unifi-backup': 'A UniFi controller backup (.unf) is a locked file Topo cannot read. Export the devices and clients from the controller instead.',
     'omada-backup': 'An Omada controller backup (.cfg) is a locked file Topo cannot read. Export the device and client lists instead.',
+    'pfsense-encrypted': 'An encrypted pfSense or OPNsense backup is a locked file Topo cannot read. Download the backup again with encryption turned off.',
     binary: 'Not a file Topo can read.'
 };
 const COUNT_LABELS = [['devices', 'Devices'], ['interfaces', 'Interfaces'], ['cables', 'Cables'], ['subnets', 'Subnets'], ['vlans', 'VLANs'], ['groups', 'Groups'],

@@ -1,0 +1,95 @@
+<?xml version="1.0"?>
+<!-- A small OPNsense backup, written by hand for tests/suites/import-pfsense.js -->
+<opnsense>
+  <system>
+    <hostname>opn-lab</hostname>
+    <domain>lab.internal</domain>
+    <webgui>
+      <protocol>https</protocol>
+      <noantilockout>1</noantilockout>
+    </webgui>
+    <user>
+      <name>root</name>
+      <password>$2y$10$notarealhashnotarealhashnotarealhashnotarealhash00</password>
+    </user>
+  </system>
+  <interfaces>
+    <wan>
+      <enable>1</enable>
+      <if>vtnet0</if>
+      <descr>WAN</descr>
+      <ipaddr>dhcp</ipaddr>
+    </wan>
+    <lan>
+      <enable>1</enable>
+      <if>vtnet1</if>
+      <descr>LAN</descr>
+      <ipaddr>192.168.10.1</ipaddr>
+      <subnet>24</subnet>
+    </lan>
+    <lo0>
+      <internal_dynamic>1</internal_dynamic>
+      <descr>Loopback</descr>
+      <enable>1</enable>
+      <if>lo0</if>
+      <ipaddr>127.0.0.1</ipaddr>
+      <subnet>8</subnet>
+      <type>none</type>
+      <virtual>1</virtual>
+    </lo0>
+    <openvpn>
+      <internal_dynamic>1</internal_dynamic>
+      <enable>1</enable>
+      <if>openvpn</if>
+      <descr>OpenVPN</descr>
+      <type>group</type>
+      <virtual>1</virtual>
+    </openvpn>
+  </interfaces>
+  <ifgroups>
+    <ifgroupentry>
+      <ifname>INTERNAL</ifname>
+      <members>lan</members>
+      <descr>Inside networks</descr>
+    </ifgroupentry>
+  </ifgroups>
+  <filter>
+    <rule uuid="00000000-0000-4000-8000-000000000001">
+      <type>block</type>
+      <interface>INTERNAL</interface>
+      <ipprotocol>inet</ipprotocol>
+      <source><any>1</any></source>
+      <destination><network>(self)</network></destination>
+      <descr>No management from inside</descr>
+    </rule>
+    <rule uuid="00000000-0000-4000-8000-000000000002">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <source><network>lan</network></source>
+      <destination><any>1</any></destination>
+      <disabled>0</disabled>
+      <descr>Default allow LAN to any rule</descr>
+    </rule>
+  </filter>
+  <OPNsense>
+    <Firewall>
+      <Filter version="1.0.4">
+        <rules>
+          <rule uuid="00000000-0000-4000-8000-000000000010">
+            <enabled>1</enabled>
+            <action>pass</action>
+            <interface>lan,wan</interface>
+            <source_net>any</source_net>
+            <destination_net>any</destination_net>
+          </rule>
+          <rule uuid="00000000-0000-4000-8000-000000000011">
+            <enabled>0</enabled>
+            <action>block</action>
+            <interface>wan</interface>
+          </rule>
+        </rules>
+      </Filter>
+    </Firewall>
+  </OPNsense>
+</opnsense>

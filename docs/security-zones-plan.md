@@ -122,7 +122,9 @@ needs attention".
 - **MikroTik** interface lists, plus `in-interface-list` / `out-interface-list` in
   the forward chain.
 - **pfSense / OPNsense** `config.xml`: interfaces as zones, rules on each interface.
-  This would be a new importer, so it is the last one.
+  This would be a new importer, so it is the last one. Built after the seven stages
+  (docs/SCOPE.md D465, step 9o): every assigned interface is a zone, the interface tabs'
+  rules read first match, the default deny kept.
 
 ## The format (document version 22)
 
