@@ -551,7 +551,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
       const bp = plan(bm, bt);
       const br = apply(bm, bp);
       const ms = performance.now() - t0;
-      ok('H12 300 devices plan and apply within budget', ms < 6000 && br.doc.nodes.length === 340 && br.counts.changed === 100, `${Math.round(ms)} ms ${JSON.stringify(br.counts)}`);
+      ok('H12 300 devices plan and apply within budget', ms < 6000 * (window.TOPO_TIME_SCALE || 1) && br.doc.nodes.length === 340 && br.counts.changed === 100, `${Math.round(ms)} ms ${JSON.stringify(br.counts)}`);
     }
 
     // ---- I. The network log ----

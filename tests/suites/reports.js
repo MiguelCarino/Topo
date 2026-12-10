@@ -49,7 +49,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   window.addEventListener('error', (e) => errors.push('error: ' + e.message));
   const el = (id) => document.getElementById(id);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const until = async (cond, n = 300) => { for (let i = 0; i < n && !(await cond()); i++) await wait(25); return cond(); };
+  const until = async (cond, n = 300) => { for (let i = 0; i < n * (window.TOPO_TIME_SCALE || 1) && !(await cond()); i++) await wait(25); return cond(); };
   const show = (v) => JSON.stringify(v);
   const clone = (x) => JSON.parse(JSON.stringify(x));
   await until(() => !!window.TopoReports && !!window.TopoChecks && !!window.TopoMonitors && typeof openSheetPreview === 'function');

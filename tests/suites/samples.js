@@ -80,10 +80,10 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('on every sample but the Full Showcase', withSimple.every((k) => card(k) && card(k).querySelectorAll('.tpl-btn').length === 2));
     replaceDocument({ v: DOC_VERSION, nodes: [], links: [] }, { origin: 'file' });
     card('retail').querySelector('[data-version="simple"]').click();
-    for (let i = 0; i < 20 && !getNode('s_net'); i++) await tick();
+    for (let i = 0; i < 20 * (window.TOPO_TIME_SCALE || 1) && !getNode('s_net'); i++) await tick();
     ok('Simple opens the simple version', !!getNode('s_net') && state.nodes.length === templatesData.retail_simple.nodes.length);
     card('retail').querySelector('[data-version="full"]').click();
-    for (let i = 0; i < 20 && !getNode('r1'); i++) await tick();
+    for (let i = 0; i < 20 * (window.TOPO_TIME_SCALE || 1) && !getNode('r1'); i++) await tick();
     ok('Full opens the full one', !!getNode('r1') && state.nodes.length === templatesData.retail.nodes.length);
     const lastRows = [...el('lastTemplateList').querySelectorAll('.lib-item')];
     const allRows = [...el('tabPanel-templates').querySelectorAll('#templateList .lib-item, #exampleTemplateList .lib-item, #lastTemplateList .lib-item')];

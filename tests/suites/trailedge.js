@@ -128,7 +128,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     s4.disk[third] = diskRec();
     const other = new BroadcastChannel(T.TRAIL_DB);
     other.postMessage({ ids: [third] });
-    for (let i = 0; i < 50 && !clearOn('Third'); i++) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 50 * (window.TOPO_TIME_SCALE || 1) && !clearOn('Third'); i++) await new Promise((r) => setTimeout(r, 10));
     ok('and when another tab’s trail arrives', clearOn('Third'));
     other.close();
     closeLanding();

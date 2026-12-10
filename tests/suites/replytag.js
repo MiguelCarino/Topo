@@ -26,7 +26,7 @@ window.addEventListener('load', async () => {
   const heldResponder = setDialogResponder((req) => { asked.push(req); return req.kind === 'confirm' ? true : req.kind === 'prompt' ? promptAnswer : null; });
   const show = (v) => JSON.stringify(v);
   const tick = () => new Promise((r) => setTimeout(r, 20));
-  const until = async (fn, tries = 500) => { for (let i = 0; i < tries; i++) { if (fn()) return true; await tick(); } return false; };
+  const until = async (fn, tries = 500) => { for (let i = 0; i < tries * (window.TOPO_TIME_SCALE || 1); i++) { if (fn()) return true; await tick(); } return false; };
   await until(() => !!window.TopoProviderMode && !!window.TopoIncidents && typeof canSeal === 'function');
   const PM = window.TopoProviderMode;
   const TI = window.TopoIncidents;

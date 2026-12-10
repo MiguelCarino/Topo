@@ -48,7 +48,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     const r = Math.round(ms * 10) / 10;
     perf[name] = r;
     out.push(`PERF :: ${name} :: ${r}`);
-    ok(`${name} within ${budget} ms`, ms <= budget, `${r} ms`);
+    ok(`${name} within ${budget} ms`, ms <= budget * (window.TOPO_TIME_SCALE || 1), `${r} ms`);
   };
 
   // The spies, as clickcost.js has them.

@@ -49,7 +49,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   const settle = async () => { await frame(); await frame(); await wait(60); };
-  const until = async (cond, n = 200) => { for (let i = 0; i < n && !(await cond()); i++) await wait(25); return cond(); };
+  const until = async (cond, n = 200) => { for (let i = 0; i < n * (window.TOPO_TIME_SCALE || 1) && !(await cond()); i++) await wait(25); return cond(); };
   const show = (v) => JSON.stringify(v);
   const clone = (x) => JSON.parse(JSON.stringify(x));
   await until(() => !!window.TopoVisitMonitor && !!window.TopoProviderMode && !!window.TopoIncidents && !!window.TopoChecks && !!window.TopoMonitors && typeof canSeal === 'function');
@@ -352,7 +352,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
     el('visitOutcomes').querySelector('input[value="partly"]').click();
     el('visitBy').value = 'Juan';
     el('visitSaveBtn').click();
-    await until(() => PM.state.vd && PM.state.vd.stage === 'return');
+    // The session ends just after the dialog moves on.
+    await until(() => PM.state.vd && PM.state.vd.stage === 'return' && !VM.state.info);
     const e2 = state.log[state.log.length - 1];
     ok('6.4 the visit saves with no monitoring section, and the session ends', e2.kind === 'visit' && e2.monitoring === undefined && !VM.state.info, show(Object.keys(e2)));
     PM.closeVisitDialog();

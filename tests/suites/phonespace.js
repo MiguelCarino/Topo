@@ -146,7 +146,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // (A toast over the row, the Keep above's, is waited out.)
     const tapShown = async (b, r) => {
       const br = rect(b), xr = rect(r), x = Math.min(br.left + br.width / 2, xr.right - 10), y = br.top + br.height / 2;
-      for (let i = 0; i < 50 && !b.contains(document.elementFromPoint(x, y)); i++) await wait(100);
+      for (let i = 0; i < 50 * (window.TOPO_TIME_SCALE || 1) && !b.contains(document.elementFromPoint(x, y)); i++) await wait(100);
       await tap(x, y);
     };
     await tapShown(groups, row);

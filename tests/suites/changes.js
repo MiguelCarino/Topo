@@ -215,7 +215,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     openReportDialog('site');
     delivered = [];
     document.getElementById('reportBuildBtn').click();
-    for (let i = 0; i < 50 && !delivered.length; i++) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 50 * (window.TOPO_TIME_SCALE || 1) && !delivered.length; i++) await new Promise((r) => setTimeout(r, 10));
     html = delivered[0] || '';
     ok('the dialog stamped today’s date on the header', !!state.report.date);
     ok('the dialog’s report says the rename', html.includes('<h2>Changes since the last back-up</h2>') && html.includes('renamed from CAM-02'));

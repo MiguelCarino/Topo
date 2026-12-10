@@ -137,7 +137,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
       links: [{ id: 'l1', source: 'a', target: 'b' }, { id: 'l2', source: 'a', target: 'c' }] });
     CarinoLibrary.persistLibrary({ m1: { id: 'm1', name: 'Reception', doc: JSON.parse(JSON.stringify(MINE)), created: 1, updated: 1000 } });
     const merging = TopoMergeDoors.mergeFileIntoCard('m1', THEIRS, FILE);
-    for (let i = 0; i < 100 && el('mergeDialog').hidden; i++) await wait(30);
+    for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && el('mergeDialog').hidden; i++) await wait(30);
     await settle(); await wait(150);
     ok(`${size}: the merge review is open`, !el('mergeDialog').hidden);
     const first = document.querySelector('#mergeList > li.merge-row');
