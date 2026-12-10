@@ -202,7 +202,10 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('the coarse pointer is seen', matchMedia('(pointer: coarse)').matches);
     const discs = [...document.querySelectorAll('#networkCanvas .node-delete')];
     ok('the device is selected, so its ✕ is in the map', state.selectedId === 'a' && discs.length > 0, String(discs.length));
-    ok('no ✕ or A−/A+ is drawn on the touch phone', discs.length > 0 && discs.every((d) => getComputedStyle(d).display === 'none' && !d.getBoundingClientRect().width), String(discs.length));
+    // Hidden, and nothing to hit where it would be. (Not its width: Chromium
+    // still gives a hidden SVG group the box of what is in it.)
+    const hittable = (d) => { const r = d.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at && d.contains(at); };
+    ok('no ✕ or A−/A+ is drawn on the touch phone', discs.length > 0 && discs.every((d) => getComputedStyle(d).display === 'none' && !hittable(d)), String(discs.length));
 
     // ---- 8. Width ----
     ok('no horizontal scroll', document.documentElement.scrollWidth <= innerWidth, `${document.documentElement.scrollWidth} > ${innerWidth}`);

@@ -233,6 +233,14 @@ window.addEventListener('load', () => { setTimeout(async () => {
     const field = el('propName');
     if (field) field.scrollIntoView({ block: 'center' });
     await settle();
+    // The swipe above can leave a fling running, and a tap during a fling only
+    // stops it (no click, so no focus): wait until the drawer holds still.
+    if (ds) {
+      let last = ds.scrollTop, still = 0;
+      for (let i = 0; i < 100 && still < 6; i++) { await wait(50); still = ds.scrollTop === last ? still + 1 : 0; last = ds.scrollTop; }
+      if (field) field.scrollIntoView({ block: 'center' });
+      await settle();
+    }
     const fb = field && field.getBoundingClientRect();
     ok('the name field is on screen', !!fb && fb.height > 0 && document.elementFromPoint(fb.left + 10, fb.top + fb.height / 2) === field, fb && json([fb.left, fb.top]));
     if (fb) {
