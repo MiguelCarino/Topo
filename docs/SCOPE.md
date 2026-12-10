@@ -5168,6 +5168,23 @@ records.
   unticking Addressing does not hide it. Like the address lists, it is a
   record: Topo reads and writes no firewall.
 
+- **D465. pfSense and OPNsense backups as security zones (2026-12-10).** The
+  importer the security zones plan left for last (js/importers/pfsense.js).
+  Every assigned interface is a zone of its own, because that is how pfSense
+  and OPNsense filter: by the interface traffic comes in on. The rules on an
+  interface's tab, its interface groups' first, are read first match, and a
+  pair no rule passes is dropped, the firewall itself included (Topo would
+  otherwise let every zone reach it), except the anti-lockout rule's ports
+  from LAN. A pass for some ports is not the pair's last word: the ports add
+  up until a rule passes or blocks the rest, which is what first match does
+  packet by packet. Rules that match on more than zones are counted, not
+  guessed at, as the MikroTik importer does; floating rules (and OPNsense's
+  Automation rules, floating in all but name) apply to several interfaces in
+  either direction, so they are counted apart. An encrypted backup is
+  refused, as the UniFi and Omada backups are: Topo asks for no password.
+  NAT port forwards, IPv6-only rules, OPNsense's Kea and dnsmasq DHCP and
+  the VPNs' own tabs are not read.
+
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A
   site nobody opens keeps its last checks. Having the box work them out
@@ -5196,6 +5213,8 @@ records.
 - **9n. Security zones** (D464): format v22 and the model, reach, the
   editor and search, the map, the checks and the report, the importers and
   the samples (stages 1-7 of docs/security-zones-plan.md).
+- **9o. pfSense and OPNsense** (D465): their config.xml as a firewall with
+  its zones.
 
 ### Also worth having (not in the phases yet)
 
@@ -5925,8 +5944,15 @@ records.
     Zone-based Firewall sample (one card, no simple version: a textbook
     diagram, not a site), Bank Branch's Core Router and the DMZ block with
     zones (a block's zones follow its copy, `insertBlockNow` in `js/add.js`);
-    `zonesamples`, and the report's GOLD values for bank and zbf. Not done:
-    pfSense/OPNsense, a separate decision in the plan.
+    `zonesamples`, and the report's GOLD values for bank and zbf.
+    pfSense/OPNsense came after, as 9o.
+  - [x] 9o. pfSense and OPNsense (2026-12-10; D465). `js/importers/pfsense.js`
+    (an encrypted backup refused in `js/importers/registry.js`); the
+    interfaces, VLANs, LAGGs, subnets, DHCP, static mappings and aliases,
+    and every assigned interface a zone with its rules read first match.
+    Suite `import-pfsense` on hand-written backups
+    (tests/fixtures/import/pfsense-oficina.xml, opnsense-lab.xml,
+    pfsense-encrypted.xml); no backup from a running firewall was tried.
   - [x] 9k. The headless monitor (2026-11-17; D448, D455-D460).
     `desktop/monitor` (`src/main.rs`, `src/parts.rs`, the unit file); in
     the app's shared files only `monitorlink.rs` changed (two methods with

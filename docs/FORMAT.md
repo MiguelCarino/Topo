@@ -343,7 +343,7 @@ written that read as no port at all limit a rule to nothing, never to everything
   updates instead of duplicating. The other prefixes: `uf-<_id>` (UniFi),
   `om-<id>` (Omada; a device or client with no id, its MAC), `ls-<src>-<AssetID>`
   (Lansweeper), `ip-<src>-s7`, `-a42`, `-d5` (phpIPAM subnets, addresses and
-  devices from its API). nmap, MikroTik and Cisco files carry no stable key,
+  devices from its API). nmap, MikroTik, Cisco and pfSense/OPNsense files carry no stable key,
   so their records are transient and match by MAC, address or name.
 
 ## 5. Providers and the provider part
