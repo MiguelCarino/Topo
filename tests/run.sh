@@ -30,11 +30,21 @@
 # animation suite silently measures zero). GitHub Pages serves this over HTTP —
 # so should we.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 CHROME="${CHROME:-chromium-browser}"
 PORT="${PORT:-8731}"
 RUNFILE=".testrun.html"
+# How much slower than a quiet machine this one may be (CI sets 3: its runner
+# also runs the release builds). Every real-clock wait and time budget in the
+# suites, the real-clock runner's wait and the virtual clock's budget are
+# multiplied by it (window.TOPO_TIME_SCALE). 1 keeps the budgets strict.
+TOPO_TIME_SCALE="${TOPO_TIME_SCALE:-1}"
+case "$TOPO_TIME_SCALE" in
+    ''|*[!0-9.]*|*.*.*|.*|*.) echo "TOPO_TIME_SCALE must be a number such as 1, 2 or 2.5" >&2; exit 2 ;;
+esac
+export TOPO_TIME_SCALE
+VT_BUDGET=$(awk -v s="$TOPO_TIME_SCALE" 'BEGIN { b = int(8000 * s); print (b < 8000 ? 8000 : b) }')
 PROBEFILE=".testprobe.js"
 
 command -v "$CHROME" >/dev/null || { echo "no $CHROME on PATH; set CHROME=..." >&2; exit 127; }
@@ -70,7 +80,7 @@ for suite in "${suites[@]}"; do
     # runs on Playwright's real clock instead, on Chromium only here (run-cross
     # covers the other engines). Without Playwright it fails, loudly, rather
     # than passing by not running.
-    if head -5 "$src" | grep -q '@realtime'; then
+    if grep -q '@realtime' < <(head -5 "$src"); then
         if [ ! -d tests/node_modules/playwright ] || ! command -v node >/dev/null; then
             echo "FAIL ${suite}: needs the real-clock runner (cd tests && npm install && npx playwright install chromium)"
             failed=$((failed + 1)); continue
@@ -90,9 +100,9 @@ for suite in "${suites[@]}"; do
         continue
     fi
 
-    python3 - "$src" "$RUNFILE" "$PROBEFILE" <<'PY'
+    python3 - "$src" "$RUNFILE" "$PROBEFILE" "$TOPO_TIME_SCALE" <<'PY'
 import sys
-suite, runfile, probefile = sys.argv[1], sys.argv[2], sys.argv[3]
+suite, runfile, probefile, scale = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
 html = open('index.html').read()
 # Record the first boot error, so a suite that never reports can say why it died
 # instead of leaving us to guess. Goes in <head>, ahead of every app script.
@@ -139,6 +149,8 @@ probe = ('const _be = (msg) => {'
          # contract's asserts throw (assertNoLookupPass, js/model.js).
          'window.TOPO_COALESCE = false;'
          'window.TOPO_CHECKS = true;'
+         # The time scale (TOPO_TIME_SCALE above), for the suites' waits and budgets.
+         'window.TOPO_TIME_SCALE = ' + repr(scale) + ';'
          'window.__topoReady = new Promise((r) => window.addEventListener("topo:ready", r, { once: true }));'
          'const _wadd = window.addEventListener;'
          'window.addEventListener = function (type, fn, opts) {'
@@ -155,7 +167,7 @@ open(runfile, 'w').write(html.replace('</body>', f'<script src="{suite}"></scrip
 PY
 
     dom=$("$CHROME" --headless --disable-gpu --no-sandbox \
-          --virtual-time-budget=8000 --dump-dom "http://127.0.0.1:$PORT/$RUNFILE?lang=en#advanced" 2>/dev/null)
+          --virtual-time-budget="$VT_BUDGET" --dump-dom "http://127.0.0.1:$PORT/$RUNFILE?lang=en#advanced" 2>/dev/null)
 
     results=$(printf '%s' "$dom" | python3 -c '
 import sys, re, html

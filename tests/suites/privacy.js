@@ -20,7 +20,7 @@ window.addEventListener('load', async () => {
   const bare = () => window.location.pathname + window.location.search;
   const tick = () => new Promise((r) => setTimeout(r, 20));
   // Poll rather than sleep a guess: key stretching takes as long as it takes.
-  const until = async (fn, tries = 400) => { for (let i = 0; i < tries; i++) { if (fn()) return true; await tick(); } return false; };
+  const until = async (fn, tries = 400) => { for (let i = 0; i < tries * (window.TOPO_TIME_SCALE || 1); i++) { if (fn()) return true; await tick(); } return false; };
   const el = (id) => document.getElementById(id);
   const open = (id) => !el(id).classList.contains('hidden');
 

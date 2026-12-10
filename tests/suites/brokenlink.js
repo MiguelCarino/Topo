@@ -17,7 +17,7 @@ window.addEventListener('load', async () => {
   const out = [];
   const ok = (n, c, e) => out.push(`${c ? 'PASS' : 'FAIL'} :: ${n}${e ? ' :: ' + e : ''}`);
   const tick = () => new Promise((r) => setTimeout(r, 20));
-  const until = async (fn, tries = 400) => { for (let i = 0; i < tries; i++) { if (fn()) return true; await tick(); } return false; };
+  const until = async (fn, tries = 400) => { for (let i = 0; i < tries * (window.TOPO_TIME_SCALE || 1); i++) { if (fn()) return true; await tick(); } return false; };
   const el = (id) => document.getElementById(id);
   const open = (id) => !el(id).classList.contains('hidden');
   const asked = [];

@@ -21,7 +21,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   // (.input's transition: all) to run out; a page in a background tab has no
   // animation frames to run it on, so after a short wait it is finished here.
   const ready = async (node) => {
-    for (let i = 0; i < 20 && node.getAnimations().length; i++) await wait(25);
+    for (let i = 0; i < 20 * (window.TOPO_TIME_SCALE || 1) && node.getAnimations().length; i++) await wait(25);
     node.getAnimations().forEach((a) => a.finish());
   };
   const root = document.documentElement;

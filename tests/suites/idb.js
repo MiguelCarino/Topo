@@ -12,7 +12,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const ok = (n, c, e) => out.push(`${c ? 'PASS' : 'FAIL'} :: ${n}${e ? ' :: ' + e : ''}`);
   const tick = () => new Promise((r) => setTimeout(r, 0));
   const settled = () => libraryWritesSettled().then(tick);
-  const until = async (cond) => { for (let i = 0; i < 100 && !(await cond()); i++) await new Promise((r) => setTimeout(r, 10)); return cond(); };
+  const until = async (cond) => { for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && !(await cond()); i++) await new Promise((r) => setTimeout(r, 10)); return cond(); };
   const blob = () => localStorage.getItem(LIBRARY_KEY);
   const J = (x) => JSON.stringify(x);
   const card = (id, name, updated) => ({ id, name, doc: { nodes: [], links: [] }, created: 1, updated });

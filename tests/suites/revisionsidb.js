@@ -12,7 +12,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const ok = (n, c, e) => out.push(`${c ? 'PASS' : 'FAIL'} :: ${n}${e ? ' :: ' + e : ''}`);
   const RV = window.CarinoRevisions;
   const L = window.CarinoLibrary;
-  const until = async (cond) => { for (let i = 0; i < 100 && !(await cond()); i++) await new Promise((r) => setTimeout(r, 10)); return cond(); };
+  const until = async (cond) => { for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && !(await cond()); i++) await new Promise((r) => setTimeout(r, 10)); return cond(); };
   const rawGet = (dbName, store, id) => new Promise((resolve, reject) => {
     const req = indexedDB.open(dbName, 1);
     req.onerror = () => reject(req.error);

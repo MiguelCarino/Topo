@@ -44,7 +44,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   const settle = async () => { await frame(); await frame(); await wait(60); };
   const loadScript = (src) => new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = () => reject(new Error(src)); document.head.appendChild(s); });
-  const until = async (cond, n = 150) => { for (let i = 0; i < n && !(await cond()); i++) await wait(30); return cond(); };
+  const until = async (cond, n = 150) => { for (let i = 0; i < n * (window.TOPO_TIME_SCALE || 1) && !(await cond()); i++) await wait(30); return cond(); };
   const body = () => el('serverSheetBody');
   const sheetShown = () => !el('serverSheet').hidden;
   const text = () => body().textContent;
@@ -269,8 +269,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // A push: the readable copy follows, of the head, as the export file.
     const lib = loadLibrary(); lib[id].doc.nodes[0].name = 'Readable now'; lib[id].updated = Date.now(); persistLibrary(lib);
     ok('a push', (await Y.syncNow(id)) === 'pushed');
-    ok('the readable copy is sent after it', await until(() => fake.backup.readables.length >= 1));
-    const rc = fake.backup.readables[fake.backup.readables.length - 1];
+    // Of the head: a busy machine may send an older head's copy first.
+    ok('the readable copy is sent after it', await until(() => fake.backup.readables.some((x) => x.revN === fake.site(siteId).revs.length)));
+    const rc = fake.backup.readables.find((x) => x.revN === fake.site(siteId).revs.length);
     ok('of the head, named as a download, the export envelope', rc && rc.revN === fake.site(siteId).revs.length && /^topo_.*clinica-sol_\d{4}-\d{2}-\d{2}\.json$/.test(rc.fileName)
       && rc.file.kind === 'nettopology' && rc.file.doc.nodes.some((n) => n.name === 'Readable now') && /topo-v\d+\.json/.test(rc.file.$schema || ''), rc && [rc.fileName, rc.revN]);
     const before = fake.backup.readables.length;

@@ -30,7 +30,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const tick = () => new Promise((r) => setTimeout(r, 0));   // the bars follow through MutationObservers
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // Poll instead of a fixed sleep: under the full suite the frame's boot timers can run late.
-  const until = async (fn, ms = 3000) => { const t0 = performance.now(); while (!fn() && performance.now() - t0 < ms) await wait(25); return fn(); };
+  const until = async (fn, ms = 3000) => { const t0 = performance.now(); while (!fn() && performance.now() - t0 < ms * (window.TOPO_TIME_SCALE || 1)) await wait(25); return fn(); };
   const frame = () => Promise.race([new Promise((r) => requestAnimationFrame(() => r())), wait(100)]);
   const GUARD = 400;   // past the bar's pause after Cancel (js/mobile.js SELBAR_GUARD_MS)
   const key = (k) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
@@ -233,7 +233,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
       // Its boot awaits the browser's stores before load(), which clears the
       // selection: a fixed wait sometimes ended first. body.chrome-pending
       // comes off once boot has loaded and drawn (js/app.js).
-      for (let i = 0; i < 100 && fd.body.classList.contains('chrome-pending'); i++) await wait(50);
+      for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && fd.body.classList.contains('chrome-pending'); i++) await wait(50);
       await wait(100);
       w.replaceDocument(lab(), { origin: 'file', docId: 'selbar-wide' });
       w.setView('map'); w.renderCanvasOnly();

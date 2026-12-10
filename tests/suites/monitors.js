@@ -41,7 +41,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const ok = (n, c, e) => out.push(`${c ? 'PASS' : 'FAIL'} :: ${n}${e ? ' :: ' + e : ''}`);
   const show = (v) => JSON.stringify(v);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const until = async (fn, tries = 200) => { for (let i = 0; i < tries; i++) { if (await fn()) return true; await wait(20); } return false; };
+  const until = async (fn, tries = 200) => { for (let i = 0; i < tries * (window.TOPO_TIME_SCALE || 1); i++) { if (await fn()) return true; await wait(20); } return false; };
   const loadScript = (src) => new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = () => reject(new Error(src)); document.head.appendChild(s); });
   const errors = [];
   const cerr = console.error;

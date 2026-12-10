@@ -75,7 +75,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const setLib = (cards) => { const lib = {}; cards.forEach((c) => { lib[c.id] = c; }); L.persistLibrary(lib); };
   const fileOf = (id, updated, doc) => ({ kind: 'nettopology', version: 1, doc: Object.assign({ v: DOC_VERSION, id, updated }, clone(doc)) });
   const names = (doc) => (doc && doc.nodes || []).map((n) => n.name).join(',');
-  const until = async (cond) => { for (let i = 0; i < 100 && !cond(); i++) await wait(10); return cond(); };
+  const until = async (cond) => { for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && !cond(); i++) await wait(10); return cond(); };
 
   try {
     R._reset();

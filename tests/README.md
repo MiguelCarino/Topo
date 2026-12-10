@@ -22,6 +22,24 @@ The instrumented copy is written to the repo root as `.testrun.html`, not to
 elsewhere and you get a blank page with no app on it, and every assertion fails
 for the wrong reason.
 
+## A busy machine: `TOPO_TIME_SCALE`
+
+The real-clock suites wait for things and some carry time budgets, and both
+are written for a quiet machine. On a busy one (CI's runner also runs the
+release builds, often at the same moment) set `TOPO_TIME_SCALE` to how much
+slower it may be:
+
+    TOPO_TIME_SCALE=3 ./tests/run.sh
+
+It multiplies every suite's wait loop (`until` and the inline ones), every time
+budget (`perf`, `perfedit`, `merge`, `checks`, `capacity`, `locateprint`,
+`providerpart`), `run-cross.mjs`'s 45 s wait for a suite to report, and the
+virtual clock's 8 s budget. The suites read it as `window.TOPO_TIME_SCALE`;
+a new wait or budget should multiply by `(window.TOPO_TIME_SCALE || 1)` too.
+It is 1 when unset, so the budgets stay strict on a quiet machine, and
+`.forgejo/workflows/ci.yml` sets 3. A loop that counts frames to show
+something does *not* happen is not a wait, and is not scaled.
+
 ## Real-clock suites
 
 A suite whose first lines say `@realtime` awaits Web Crypto (PBKDF2 key

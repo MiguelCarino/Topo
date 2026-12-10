@@ -66,7 +66,7 @@ window.addEventListener('load', async () => {
   const heldResponder = setDialogResponder((req) => (req.kind === 'confirm' ? true : null));
   const show = (v) => JSON.stringify(v);
   const tick = () => new Promise((r) => setTimeout(r, 20));
-  const until = async (fn, tries = 500) => { for (let i = 0; i < tries; i++) { if (fn()) return true; await tick(); } return false; };
+  const until = async (fn, tries = 500) => { for (let i = 0; i < tries * (window.TOPO_TIME_SCALE || 1); i++) { if (fn()) return true; await tick(); } return false; };
   const el = (id) => document.getElementById(id);
   const TI = window.TopoIncidents;
   const H = TI.hooks;

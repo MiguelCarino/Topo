@@ -263,7 +263,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
       const t0 = performance.now();
       const big = locateHtml(locateRows(nodes.map((n) => ({ type: 'node', id: n.id }))), { site: 'S', date: '2026-11-04' });
       const ms = performance.now() - t0;
-      ok('300 devices: a block each, within a second', parse(big).querySelectorAll('.dev-block').length === 301 && ms < 1000, `${Math.round(ms)} ms`);
+      ok('300 devices: a block each, within a second', parse(big).querySelectorAll('.dev-block').length === 301 && ms < 1000 * (window.TOPO_TIME_SCALE || 1), `${Math.round(ms)} ms`);
     }
   } catch (e) {
     ok('locateprint suite ran without throwing', false, e && (e.stack || e.message));

@@ -12,7 +12,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const T = window.CarinoTrail;
   const L = window.CarinoLibrary;
   const C = window.CarinoChanges;
-  const until = async (cond) => { for (let i = 0; i < 100 && !(await cond()); i++) await new Promise((r) => setTimeout(r, 10)); return cond(); };
+  const until = async (cond) => { for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && !(await cond()); i++) await new Promise((r) => setTimeout(r, 10)); return cond(); };
   const raw = (fn) => new Promise((resolve, reject) => {
     const req = indexedDB.open(T.TRAIL_DB, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(T.TRAIL_STORE);
