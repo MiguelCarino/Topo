@@ -36,7 +36,7 @@ window.addEventListener('load', async () => {
   const ok = (n, c, e) => out.push(`${c ? 'PASS' : 'FAIL'} :: ${n}${e ? ' :: ' + e : ''}`);
   const show = (v) => JSON.stringify(v);
   const tick = () => new Promise((r) => setTimeout(r, 20));
-  const until = async (fn, tries = 500) => { for (let i = 0; i < tries; i++) { if (fn()) return true; await tick(); } return false; };
+  const until = async (fn, tries = 500) => { for (let i = 0; i < tries * (window.TOPO_TIME_SCALE || 1); i++) { if (fn()) return true; await tick(); } return false; };
   const sorted = (it) => [...it].sort();
   try {
     await until(() => !!window.TopoPart && typeof canonicalDoc === 'function' && !!window.TopoMerge);
@@ -276,7 +276,7 @@ window.addEventListener('load', async () => {
       });
     });
     ok('every sample, every provider: the rule holds', parts > 10 && bad.length === 0, `${parts} parts; ` + bad.slice(0, 4).join(' | '));
-    ok('the largest sample\'s part in under 200 ms', slowest < 200, `${slowest.toFixed(1)} ms ${slowestKey}`);
+    ok('the largest sample\'s part in under 200 ms', slowest < 200 * (window.TOPO_TIME_SCALE || 1), `${slowest.toFixed(1)} ms ${slowestKey}`);
     out.push(`PERF :: providerPart: slowest ${slowest.toFixed(1)} ms (${slowestKey}); largest context ${biggest.key}: ${biggest.items} items, ${biggest.context} linked; ${parts} parts`);
 
     // The strings.

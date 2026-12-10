@@ -32,7 +32,7 @@ window.addEventListener('load', async () => {
   const show = (v) => JSON.stringify(v);
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const tick = () => new Promise((r) => setTimeout(r, 20));
-  const until = async (fn, tries = 500) => { for (let i = 0; i < tries; i++) { if (fn()) return true; await tick(); } return false; };
+  const until = async (fn, tries = 500) => { for (let i = 0; i < tries * (window.TOPO_TIME_SCALE || 1); i++) { if (fn()) return true; await tick(); } return false; };
   const el = (id) => document.getElementById(id);
   const visible = (id) => { const x = el(id); return !!x && !x.classList.contains('hidden') && !x.hidden && getComputedStyle(x).display !== 'none'; };
   await until(() => !!window.TopoProviderMode && !!window.TopoIncidents && !!window.TopoMergeUI && typeof canSeal === 'function');

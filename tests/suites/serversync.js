@@ -91,7 +91,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     const old0 = state.nodes[k(0)].name;
     await B.push(siteId, (d) => { d.nodes[k(0)].name = 'Renamed by B'; });
     T.handleEvent('head', { site: siteId, n: 2 });
-    for (let i = 0; i < 50 && rec().baseN !== 2; i++) await wait(20);
+    for (let i = 0; i < 50 * (window.TOPO_TIME_SCALE || 1) && rec().baseN !== 2; i++) await wait(20);
     ok('B\'s change arrived', rec().baseN === 2 && libraryEntry(id).doc.nodes[k(0)].name === 'Renamed by B');
     ok('and is on screen', state.nodes[k(0)].name === 'Renamed by B');
     ok('no log entry for a fast-forward', logLen() === log0);
@@ -140,7 +140,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('the card says so', /Needs merge/.test(serverCardText(id).text));
     await B.push(siteId, (d) => { d.nodes[k(5)].name = 'Later B'; });
     await Y.syncNow(id);
-    const pend = await Y.getDoc(id, 'pending');
+    // The pending copy is written just after; a busy machine shows the gap.
+    let pend = await Y.getDoc(id, 'pending');
+    for (let i = 0; i < 150 * (window.TOPO_TIME_SCALE || 1) && !(pend && pend.n === site().revs.length); i++) { await wait(30); pend = await Y.getDoc(id, 'pending'); }
     ok('the newest head waits for the review (C5)', pend && pend.n === site().revs.length);
     let asked = null;
     TopoMergeUI.setMergeResponder((req) => { asked = req; return {}; });
@@ -149,7 +151,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     TopoMergeUI.setMergeResponder(null);
     ok('the review was asked, from the server', res.ok && asked && asked.source === 'server' && mergeConflictKeys(asked.plan) !== '');
     ok('a reviewed merge takes a restore point', restorePointsOf(id).length === pointsBefore + 1);
-    for (let i = 0; i < 50 && Y.cardSync(id).state !== 'synced'; i++) await wait(20);
+    for (let i = 0; i < 50 * (window.TOPO_TIME_SCALE || 1) && Y.cardSync(id).state !== 'synced'; i++) await wait(20);
     ok('and pushes', Y.cardSync(id).state === 'synced' && rec().baseN === site().revs.length && site().revs.length === n0 + 2);
     ok('both sides converge', revHashOf((await B.head(siteId)).doc) === revHashOf(libraryEntry(id).doc) && libraryEntry(id).doc.nodes[k(5)].name === 'Later B');
 

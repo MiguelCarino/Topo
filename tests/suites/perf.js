@@ -44,7 +44,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     for (let i = 0; i < runs; i++) { const t0 = performance.now(); fn(); times.push(performance.now() - t0); }
     return times.sort((a, b) => a - b)[Math.floor(runs / 2)];
   };
-  const within = (name, ms, budget) => ok(`${name} within ${budget} ms`, ms <= budget, `${Math.round(ms)} ms`);
+  const within = (name, ms, budget) => ok(`${name} within ${budget} ms`, ms <= budget * (window.TOPO_TIME_SCALE || 1), `${Math.round(ms)} ms`);
 
   // How many times the cable list is walked while fn runs. A Proxy over the
   // array: every method a scan starts with is counted.

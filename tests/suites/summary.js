@@ -250,7 +250,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
       ok('Print prints the preview, the dialog staying', printed === 1 && !el('reportDialog').classList.contains('hidden'), String(printed));
       ok('and stores the header', state.report.site === 'Torre B');
       el('reportBuildBtn').click();
-      for (let i = 0; i < 100 && !handed.length; i++) await new Promise((r) => setTimeout(r, 10));
+      for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && !handed.length; i++) await new Promise((r) => setTimeout(r, 10));
       ok('Download hands over the report as shown', handed.length === 1 && /Torre B/.test(handed[0].html) && handed[0].kind === 'report');
       ok('and closes the dialog, preview and all', el('reportDialog').classList.contains('hidden') && !el('reportPreviewFrame').getAttribute('src') && !reportPreviewBuilt());
       openReportDialog();
@@ -275,11 +275,11 @@ window.addEventListener('load', () => { setTimeout(async () => {
         P.pdf = (html) => { given = html; return new Promise((res) => { release = res; }); };
         window.saveBlob = (blob, name) => { saved = { blob, name }; return 'blob:x'; };
         el('reportBuildBtn').click();
-        for (let i = 0; i < 100 && !release; i++) await new Promise((r) => setTimeout(r, 10));
+        for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && !release; i++) await new Promise((r) => setTimeout(r, 10));
         ok('while it is made: the buttons held, the status says so', el('reportBuildBtn').disabled && el('reportPreviewStatus').textContent === 'Creating the PDF…' && !el('reportDialog').classList.contains('hidden'), el('reportPreviewStatus').textContent);
         ok('made from the report as previewed', typeof given === 'string' && /Clínica Norte/.test(given) && given === inlineDiagramUses(reportPreviewBuilt().html));
         release(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
-        for (let i = 0; i < 100 && !saved; i++) await new Promise((r) => setTimeout(r, 10));
+        for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && !saved; i++) await new Promise((r) => setTimeout(r, 10));
         ok('then saved as _report.pdf and the dialog closes', !!saved && /_report\.pdf$/.test(saved.name) && saved.blob.type === 'application/pdf' && el('reportDialog').classList.contains('hidden'), saved && saved.name);
         // A failure.
         openReportDialog();

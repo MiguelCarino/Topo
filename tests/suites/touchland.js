@@ -186,7 +186,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
       const THEIRS = D({ report: { client: 'Clinica Sol', site: 'Reception' }, nodes: nodes('theirs').map((n) => (n.id === 'b' ? Object.assign(n, { name: 'PC-1 front' }) : n)), links: [{ id: 'l1', source: 'a', target: 'b' }] });
       persistLibrary({ m1: { id: 'm1', name: 'Reception', doc: JSON.parse(JSON.stringify(MINE)), created: 1, updated: 1000 } });
       const done = TopoMergeDoors.mergeFileIntoCard('m1', THEIRS, 'topo_clinica-sol_reception_2026-11-10.json');
-      for (let i = 0; i < 40 && el('mergeDialog').hidden; i++) await wait(100);
+      for (let i = 0; i < 40 * (window.TOPO_TIME_SCALE || 1) && el('mergeDialog').hidden; i++) await wait(100);
       await settle(); await wait(150);
       const first = document.querySelector('#mergeList > li.merge-row');
       const foot = document.querySelector('#mergeDialog .modal-foot');

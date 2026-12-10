@@ -24,6 +24,9 @@ const RUNFILE = '.crossrun.html';
 // here meant `PORT=8862 tests/run.sh` crashed this server with EADDRINUSE and
 // the suite failed as "real-clock run reported nothing".
 let PORT = Number(process.env.CROSS_PORT || 0);
+// How much slower than a quiet machine this one may be (run.sh says more):
+// the suites read it as window.TOPO_TIME_SCALE, and the wait below grows by it.
+const SCALE = Math.max(1, Number(process.env.TOPO_TIME_SCALE) || 1);
 
 // Same boot-error probe run.sh injects, and for the same reason a file rather
 // than inline: index.html's CSP forbids inline script. It also collects CSP
@@ -32,7 +35,7 @@ const PROBEFILE = '.crossprobe.js';
 // Rejections too, as run.sh's probe has them: most suites are async, and a
 // throw inside one is a rejection, not an error event. Without this listener
 // the failure still counted, but read "(suite reported nothing)" with no reason.
-const PROBE = 'window.addEventListener("error",(e)=>{if(document.getElementById("BOOTERR"))return;'
+const PROBE = `window.TOPO_TIME_SCALE=${SCALE};` + 'window.addEventListener("error",(e)=>{if(document.getElementById("BOOTERR"))return;'
   + 'const p=document.createElement("pre");p.id="BOOTERR";'
   + 'p.textContent=e.message+" @ "+(e.filename||"").split("/").pop()+":"+e.lineno;'
   + 'document.documentElement.appendChild(p);});'
@@ -149,9 +152,10 @@ async function runSuiteOnce(browser, suite, touch, viewport, hash) {
     await page.goto(`http://127.0.0.1:${PORT}/${RUNFILE}?lang=en${hash}`, { waitUntil: 'load' });
     let text = '';
     try {
-      // 45 s: the timing suites (perf, perfedit) take ten or more on a busy
-      // machine, and a slow run should fail its budgets, not the wait.
-      await page.waitForSelector('#TESTOUT', { timeout: 45000 });
+      // 45 s (times the scale): the timing suites (perf, perfedit) take ten
+      // or more on a busy machine, and a slow run should fail its budgets,
+      // not the wait.
+      await page.waitForSelector('#TESTOUT', { timeout: 45000 * SCALE });
       text = await page.$eval('#TESTOUT', (el) => el.textContent);
     } catch {
       const boot = await page.$eval('#BOOTERR', (el) => el.textContent).catch(() => '');

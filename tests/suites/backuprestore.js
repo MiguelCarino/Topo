@@ -34,7 +34,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   console.error = function () { errors.push([...arguments].map(String).join(' ').slice(0, 160)); return cerr.apply(console, arguments); };
   window.addEventListener('unhandledrejection', (e) => errors.push('rejection: ' + ((e.reason && e.reason.message) || e.reason)));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const until = async (cond, n = 150) => { for (let i = 0; i < n && !(await cond()); i++) await wait(30); return cond(); };
+  const until = async (cond, n = 150) => { for (let i = 0; i < n * (window.TOPO_TIME_SCALE || 1) && !(await cond()); i++) await wait(30); return cond(); };
   const loadScript = (src) => new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = () => reject(new Error(src)); document.head.appendChild(s); });
   const clone = (x) => JSON.parse(JSON.stringify(x));
   try {
@@ -229,11 +229,20 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('with a restore point "Before restoring a backup"', CarinoRestore.restorePointsOf(id).filter((p) => p.reason === 'Before restoring a backup').length >= 2);
     // The note reaches the review header.
     reviews.length = 0;
+    // A save schedules a push (30 ms here), and a push pulls too: on a busy
+    // machine one lands after this push and pulls 'Note test', and the copy is
+    // then nothing new. So the waiting push goes now and none starts on its
+    // own until the review is checked.
+    await Y.syncNow(id);
+    const hooks4 = { quietMs: Y._hooks.quietMs, maxMs: Y._hooks.maxMs };
+    Object.assign(Y._hooks, { quietMs: 1e9, maxMs: 1e9 });
     await B.push(siteId, (d) => { d.nodes[3].name = 'Note test'; });
     const file4 = await fake.backupFile(siteId, { originHash: 'x', dropPubs: [B.user.id] });
     answers = { choice: (q) => (q.choices.some((c) => c.id === 'merge') ? 'merge' : null), confirm: true, prompt: [recovery] };
     await openBackupFile(file4, { fileName: 'x.json' });
+    await until(() => reviews.length >= 1);   // the review opens just after
     ok('the review says the author\'s signature could not be checked', reviews.length === 1 && /signature could not be checked/.test(reviews[0].note || ''), reviews[0] && reviews[0].note);
+    Object.assign(Y._hooks, hooks4);
 
     // ---- "A file into this network…" with a backup of another network ----
     replaceDocument(templatesData.house, { origin: 'default' });

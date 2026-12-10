@@ -77,7 +77,7 @@ window.addEventListener('load', () => { setTimeout(() => {
     ok('a bad CIDR is null', subnetCapacity('10.0.0.0/33') === null && subnetCapacity({ cidr: 'nope' }) === null);
     const t0 = performance.now();
     const big = subnetCapacity('10.0.0.0/8');
-    ok('a /8 is counted, not walked (its three devices used)', big.size === 16777214 && big.free === 16777214 - 3 && performance.now() - t0 < 200, show(big));
+    ok('a /8 is counted, not walked (its three devices used)', big.size === 16777214 && big.free === 16777214 - 3 && performance.now() - t0 < 200 * (window.TOPO_TIME_SCALE || 1), show(big));
 
     // An implied subnet's CIDR: the network declared with that range lends
     // its gateway; one declared around it does not.

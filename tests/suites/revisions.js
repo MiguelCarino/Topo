@@ -168,7 +168,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     f2.disk.set('c2|z9', { meta: { id: 'c2|z9', cardId: 'c2', rev: 'z9', at: 9, bytes: 1, hash: 'h', why: 'link' }, doc: docOf('Y') });
     const bc = new BroadcastChannel(RV.REVISION_DB);
     bc.postMessage({ cardIds: ['c2'] });
-    for (let i = 0; i < 20 && !RV.hasRevision('c2', 'z9'); i++) await wait(20);
+    // The message comes from another thread: on the virtual clock 20 waits
+    // pass in no time at all, so it gets more tries (well inside the budget).
+    for (let i = 0; i < 100 * (window.TOPO_TIME_SCALE || 1) && !RV.hasRevision('c2', 'z9'); i++) await wait(20);
     bc.close();
     ok('another tab\'s revision is read when it says so', RV.hasRevision('c2', 'z9') && f2.reads.some((ids) => ids.includes('c2')));
     // findBase: the card first, then any card, then this tab.

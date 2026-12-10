@@ -43,7 +43,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   const settle = async () => { await frame(); await frame(); await wait(60); };
-  const until = async (cond, n = 150) => { for (let i = 0; i < n && !(await cond()); i++) await wait(30); return cond(); };
+  const until = async (cond, n = 150) => { for (let i = 0; i < n * (window.TOPO_TIME_SCALE || 1) && !(await cond()); i++) await wait(30); return cond(); };
   const loadScript = (src) => new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = () => reject(new Error(src)); document.head.appendChild(s); });
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const audit = async (label) => {

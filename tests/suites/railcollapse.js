@@ -122,7 +122,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     document.body.appendChild(frame);
     const t0 = performance.now();
     let fw = null;
-    while (performance.now() - t0 < 15000) {
+    while (performance.now() - t0 < 15000 * (window.TOPO_TIME_SCALE || 1)) {
       await wait(100);
       fw = frame.contentWindow;
       const d = fw && fw.document;

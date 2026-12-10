@@ -46,6 +46,11 @@ jobs:
 
       - name: Suites
         shell: bash
+        # The Beelink also runs the release builds, often at the same moment
+        # (a merge starts both): the suites' real-clock waits and time budgets
+        # get three times as long (tests/run.sh, TOPO_TIME_SCALE).
+        env:
+          TOPO_TIME_SCALE: '3'
         run: |
           set -euo pipefail
           shell="$(find ~/.cache/ms-playwright -path '*chromium_headless_shell-*' -name chrome-headless-shell -type f | head -1)"

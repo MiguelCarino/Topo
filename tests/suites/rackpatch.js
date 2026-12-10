@@ -141,6 +141,22 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // and a wait on one then never ends (the suite reported nothing about
     // one run in six). The scroll is laid out by the time a timer fires.
     await new Promise((r) => setTimeout(r, 40));
+    // On a busy machine the drawer can open late, or still be sliding shut,
+    // over the rack: until both ports are what is under the finger, shut it
+    // again and wait another timer.
+    // The switch must still be the selection too (a touch on a box not
+    // selected selects it, and selecting opens the drawer here), and the Rack
+    // view's collapsed rail must not be peeking over the rack.
+    const under = (el) => { const [x, y] = midOf(el); const at = document.elementFromPoint(x, y); return !!at && (at === el || el.contains(at)); };
+    const peeking = () => !!(window.TopoRail && TopoRail.peeking());
+    const ready = () => state.selection.size === 1 && state.selectedId === 'sw' && !ws.classList.contains('drawer-open') && !peeking() && under(port('sw', 'p8')) && under(port('sw2', 'p9'));
+    for (let i = 0; i < 50 * (window.TOPO_TIME_SCALE || 1) && !ready(); i++) {
+      if (!(state.selection.size === 1 && state.selectedId === 'sw')) { selectEntries([{ type: 'node', id: 'sw' }]); renderRackView(true); }
+      if (ws.classList.contains('drawer-open')) document.querySelector('[data-ws-toggle]').click();
+      if (peeking()) TopoRail.closePeek();
+      bringUp();
+      await new Promise((r) => setTimeout(r, 40));
+    }
     ok('the selected box\'s free ports take the touch', getComputedStyle(port('sw', 'p8')).touchAction === 'none' && getComputedStyle(port('sw', 'p1')).touchAction !== 'none');
     const fseen = drag(port('sw', 'p8'), port('sw2', 'p9'), { pointerType: 'touch' });
     const byFinger = state.links[state.links.length - 1];
