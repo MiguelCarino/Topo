@@ -136,66 +136,71 @@
                 </div>
             </div>
 
-            <!-- One menu for every get-data-in/out action, so the bar stays lean.
-                 Called Export since Settings came beside it (it was File, plan
-                 R3): it still opens, keeps and starts networks as well as
-                 exporting them, and its Open a file… is the landing's.
-                 Items keep their original ids, so their handlers wire up unchanged.
-                 carino-ui.js opens and closes it (the hidden attribute). -->
+            <!-- Two menus (docs/SCOPE.md D467): File for the network itself (new,
+                 open, keep, back up, its versions) and Export for what leaves
+                 Topo (reports, a link, pictures, data). What edits the network's
+                 own data (address lists, security zones, the electricity bill,
+                 expected lives) is in the side panel's This network overview,
+                 with nothing selected. Items keep their original ids, so their
+                 handlers wire up unchanged. carino-ui.js opens and closes each
+                 menu (the hidden attribute). -->
             <div class="cs-menu" data-priority="1">
-                <button id="exportMenuBtn" class="cs-btn" aria-haspopup="true" aria-expanded="false" data-i18n-title title="Share, export & import builds">📁 Export <span class="cs-caret">▾</span></button>
-                <div id="exportMenu" class="cs-menu-panel" role="menu" aria-labelledby="exportMenuBtn" hidden>
+                <button id="fileMenuBtn" class="cs-btn" aria-haspopup="true" aria-expanded="false" data-i18n-title title="Start, open, keep and back up networks"><span data-i18n>File</span> <span class="cs-caret">▾</span></button>
+                <div id="fileMenu" class="cs-menu-panel topo-menu" role="menu" aria-labelledby="fileMenuBtn" hidden>
                     <!-- Was the toolbar's Clear, which emptied the canvas but kept the
                          saved card, the notes, the report header and the undo history.
                          A new network is a new document (newNetwork in js/app.js). -->
                     <button id="newNetworkBtn" class="cs-menu-item" role="menuitem" data-i18n>✚ New network</button>
                     <button id="myNetworksBtn" class="cs-menu-item" role="menuitem">🗂️ My networks <span class="cs-menu-note">saved here</span></button>
+                    <button id="importFileBtn" data-adv class="cs-menu-item" role="menuitem" data-i18n>📂 Open a file…</button>
+                    <button id="openLinkBtn" class="cs-menu-item" role="menuitem" data-i18n>🔗 Open a link…</button>
+                    <div class="cs-menu-div" role="separator"></div>
                     <!-- Only while the network is not kept: a kept one saves itself
                          (autosave, js/library.js), and the bar on the canvas says so. -->
                     <button id="saveNetworkBtn" class="cs-menu-item" role="menuitem">💾 Keep this network</button>
-                    <div class="cs-menu-div" data-adv></div>
-                    <button id="reportBtn" class="cs-menu-item" role="menuitem">📋 Site report <span class="cs-menu-note">printable</span></button>
-                    <!-- Availability, response times and outages (js/reports.js, step 7j). -->
-                    <button id="monitorReportBtn" class="cs-menu-item" role="menuitem" data-i18n>📈 Monitoring report</button>
-                    <!-- One provider's printable report, no problem attached (js/providers.js, D365). -->
-                    <button id="providerReportBtn" class="cs-menu-item" role="menuitem" data-i18n>🧾 Provider report…</button>
-                    <!-- A problem to report to the network's providers (js/incidents.js). Every view. -->
-                    <button id="reportProblemMenuBtn" class="cs-menu-item" role="menuitem" data-i18n>⚠ Report a problem…</button>
-                    <div class="cs-menu-div" data-adv></div>
-                    <button id="copyUrlBtn" class="cs-menu-item" role="menuitem">🔗 Copy link <span class="cs-menu-note">short URL</span></button>
-                    <div class="cs-menu-div" data-adv></div>
-                    <button id="exportPngBtn" class="cs-menu-item" role="menuitem">🖼️ PNG image</button>
-                    <button id="exportWebpBtn" data-adv class="cs-menu-item" role="menuitem" data-i18n>🖼️ WEBP image</button>
-                    <!-- The same drawing as a vector file (js/app.js, canvasSvgFile). -->
-                    <button id="exportSvgBtn" data-adv class="cs-menu-item" role="menuitem">🖼️ SVG image <span class="cs-menu-note">vector</span></button>
                     <button id="exportJsonBtn" data-adv class="cs-menu-item" role="menuitem">📄 Back up this network <span class="cs-menu-note">.json</span></button>
-                    <!-- The open network's restore points (js/restore.js): shown once it has some. -->
-                    <button id="restorePointsBtn" data-adv class="cs-menu-item hidden" role="menuitem">↺ Restore points…</button>
-                    <!-- The map at an earlier time (js/history.js). -->
-                    <button id="historyBtn" data-adv class="cs-menu-item" role="menuitem">🕘 History…</button>
-                    <!-- Address lists and what each may not reach (js/lists.js). -->
-                    <button id="listsBtn" data-adv class="cs-menu-item" role="menuitem">🛡 Address lists…</button>
-                    <!-- A zone firewall's zones and the rules between them (js/zones.js). -->
-                    <button id="zonesBtn" data-adv class="cs-menu-item" role="menuitem">🧱 Security zones…</button>
-                    <!-- The last electricity bill, set against the declared watts (js/assets.js, energy use v23). -->
-                    <button id="billBtn" data-adv class="cs-menu-item" role="menuitem">⚡ Electricity bill…</button>
-                    <!-- The open network's log of merges (js/mergeapply.js): shown once it has one. -->
-                    <button id="networkLogBtn" data-adv class="cs-menu-item hidden" role="menuitem">≡ Network log…</button>
-                    <!-- Devices, interfaces, cables and findings as CSV / TSV, and a
-                         sheet imported back with a column mapping and a review
-                         (js/csv.js). The full editor's: a register's tool. -->
-                    <button id="csvMenuBtn" data-adv class="cs-menu-item" role="menuitem">📊 Spreadsheet <span class="cs-menu-note">CSV · TSV</span></button>
+                    <button id="saveTemplateBtn" data-adv class="cs-menu-item" role="menuitem">📐 Save as template <span class="cs-menu-note">reusable</span></button>
                     <!-- Files from other tools (NetBox, ...), read by js/importers/*.js and
                          merged as a copy (js/importui.js; docs/SCOPE.md step 6, D114). -->
                     <button id="importAnyBtn" data-adv class="cs-menu-item" role="menuitem" data-i18n>⇩ Import…</button>
-                    <!-- The network as NetBox's bulk-import CSV files, zipped (js/netboxexport.js, D117). -->
+                    <div class="cs-menu-div" data-adv role="separator"></div>
+                    <div class="cs-menu-label" data-adv data-i18n>Versions</div>
+                    <!-- The map at an earlier time (js/history.js); the open network's
+                         restore points (js/restore.js) and log of merges
+                         (js/mergeapply.js), each shown once it has some. -->
+                    <button id="historyBtn" data-adv class="cs-menu-item" role="menuitem">🕘 History…</button>
+                    <button id="restorePointsBtn" data-adv class="cs-menu-item hidden" role="menuitem">↺ Restore points…</button>
+                    <button id="networkLogBtn" data-adv class="cs-menu-item hidden" role="menuitem">≡ Network log…</button>
+                </div>
+            </div>
+            <div class="cs-menu" data-priority="1">
+                <button id="exportMenuBtn" class="cs-btn" aria-haspopup="true" aria-expanded="false" data-i18n-title title="Reports, a link, pictures and data">📁 Export <span class="cs-caret">▾</span></button>
+                <div id="exportMenu" class="cs-menu-panel topo-menu" role="menu" aria-labelledby="exportMenuBtn" hidden>
+                    <div class="cs-menu-label" data-i18n>Reports</div>
+                    <!-- Availability, response times and outages (js/reports.js, step 7j);
+                         one provider's printable report (js/providers.js, D365); a
+                         problem to report to the network's providers (js/incidents.js). -->
+                    <button id="reportBtn" class="cs-menu-item" role="menuitem">📋 Site report <span class="cs-menu-note">printable</span></button>
+                    <button id="monitorReportBtn" class="cs-menu-item" role="menuitem" data-i18n>📈 Monitoring report</button>
+                    <button id="providerReportBtn" class="cs-menu-item" role="menuitem" data-i18n>🧾 Provider report…</button>
+                    <button id="reportProblemMenuBtn" class="cs-menu-item" role="menuitem" data-i18n>⚠ Report a problem…</button>
+                    <div class="cs-menu-div" role="separator"></div>
+                    <div class="cs-menu-label" data-i18n>Share</div>
+                    <button id="copyUrlBtn" class="cs-menu-item" role="menuitem">🔗 Copy link <span class="cs-menu-note">short URL</span></button>
+                    <div class="cs-menu-div" role="separator"></div>
+                    <div class="cs-menu-label" data-i18n>Map picture</div>
+                    <!-- The same drawing as a vector file (js/app.js, canvasSvgFile). -->
+                    <button id="exportPngBtn" class="cs-menu-item" role="menuitem">🖼️ PNG image</button>
+                    <button id="exportWebpBtn" data-adv class="cs-menu-item" role="menuitem" data-i18n>🖼️ WEBP image</button>
+                    <button id="exportSvgBtn" data-adv class="cs-menu-item" role="menuitem">🖼️ SVG image <span class="cs-menu-note">vector</span></button>
+                    <div class="cs-menu-div" data-adv role="separator"></div>
+                    <div class="cs-menu-label" data-adv data-i18n>Data</div>
+                    <!-- Devices, interfaces, cables and findings as CSV / TSV, and a
+                         sheet imported back with a column mapping and a review
+                         (js/csv.js); the network as NetBox's bulk-import CSV files,
+                         zipped (js/netboxexport.js, D117). -->
+                    <button id="csvMenuBtn" data-adv class="cs-menu-item" role="menuitem">📊 Spreadsheet <span class="cs-menu-note">CSV · TSV</span></button>
                     <button id="exportNetboxBtn" data-adv class="cs-menu-item" role="menuitem" data-i18n>⇧ Export to NetBox…</button>
-                    <div class="cs-menu-div" data-adv></div>
-                    <button id="importFileBtn" data-adv class="cs-menu-item" role="menuitem" data-i18n>📂 Open a file…</button>
-                    <!-- A Topo link pasted into the page (js/share.js openLinkDialog, D366):
-                         the desktop app's only way in for one. Every view. -->
-                    <button id="openLinkBtn" class="cs-menu-item" role="menuitem" data-i18n>🔗 Open a link…</button>
-                    <button id="saveTemplateBtn" data-adv class="cs-menu-item" role="menuitem">📐 Save as template <span class="cs-menu-note">reusable</span></button>
                 </div>
                 <input type="file" id="importFileInput" accept=".json,.nettopo,application/json,application/vnd.carino.topo+json" hidden>
                 <input type="file" id="mergeFileInput" accept=".json,.nettopo,application/json,application/vnd.carino.topo+json" hidden>
@@ -335,6 +340,35 @@
 
                 <div id="cfgPanel-config" class="cfg-panel">
                 <div id="noSelectionPane" data-i18n class="rail-empty">Select a node or link to configure.</div>
+                <!-- This network (docs/SCOPE.md D467; js/ui.js renderNetworkOverview):
+                     with nothing selected, the editors of the network's own data,
+                     moved out of the Export menu, each with what it holds. Full
+                     editor only; shown and hidden with #noSelectionPane. -->
+                <section id="networkOverviewPane" class="net-overview hidden" data-adv aria-labelledby="netOverviewTitle">
+                    <h3 id="netOverviewTitle" class="net-ov-title" data-i18n>This network</h3>
+                    <div class="net-ov-row">
+                        <span class="net-ov-k" data-i18n>Security</span>
+                        <div class="net-ov-acts">
+                            <button id="listsBtn" type="button" class="link-btn">Address lists…</button>
+                            <span id="netOvLists" class="net-ov-note"></span>
+                            <button id="zonesBtn" type="button" class="link-btn">Security zones…</button>
+                            <span id="netOvZones" class="net-ov-note"></span>
+                        </div>
+                    </div>
+                    <div class="net-ov-row">
+                        <span class="net-ov-k" data-i18n>Energy</span>
+                        <div class="net-ov-acts">
+                            <button id="billBtn" type="button" class="link-btn">Electricity bill…</button>
+                            <span id="netOvEnergy" class="net-ov-note"></span>
+                        </div>
+                    </div>
+                    <div class="net-ov-row">
+                        <span class="net-ov-k" data-i18n>Lifecycle</span>
+                        <div class="net-ov-acts">
+                            <button id="lifeTypesBtn2" type="button" class="link-btn" data-i18n>Expected life by type…</button>
+                        </div>
+                    </div>
+                </section>
                 <button id="reportProblemBtn2" type="button" class="btn report-problem-btn report-problem-mirror" data-i18n>⚠ Report a problem</button>
                 <!-- The Simple views with nothing selected: every problem
                      not closed, with Send again and Mark fixed

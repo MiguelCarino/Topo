@@ -45,7 +45,8 @@
   // not broken.
   const OVERLAYS = '.ws-scrim, .modal-scrim, #landing-scrim';
   // Layers over the whole screen: what lies under one is behind it.
-  const LAYERS = '#landing, .modal-scrim';
+  // An open bar menu is a layer too: what it covers is behind it, not stolen.
+  const LAYERS = '#landing, .modal-scrim, .cs-menu-panel:not([hidden])';
   // Sticky bars over a scroller's content.
   const STICKY = '#railHead, .topo-rail .cfg-tabs, .tv-grid thead th, .rk-stable thead, .rk-main, .rpv-actions, .modal-head, .modal-foot';
   // The map's bars that float over the table and the rack.

@@ -89,7 +89,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('the map is the user\'s again', canvasIsBorrowed() === false && !!document.getElementById('ui-node-cam') && !document.getElementById('ui-node-old'));
 
     // ---- 4. The dialog ----
-    ok('History is in the Export menu', !!el('historyBtn') && /History…/.test(el('historyBtn').textContent));
+    ok('History is in the File menu', !!el('historyBtn') && el('fileMenu').contains(el('historyBtn')) && /History…/.test(el('historyBtn').textContent));
     await H.open();
     const dlg = el('historyDialog');
     ok('it opens at Now against the point before', !dlg.hidden && H.at() === 2 && H.mode() === 'before' && el('historyPoint').value === 'now' && el('historyNewer').disabled && !el('historyOlder').disabled);

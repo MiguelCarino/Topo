@@ -687,7 +687,7 @@ function composeVisitMessage({ incident, entry, site, link = '', file = '', seal
     const fileLine = !link && file ? [t('The network is in the attached file {file}. Open it with Topo: {url}', { file, url: publicBase() })] : [];
     const keep = t('Open the infrastructure link in Topo and keep it to bring the visit into your network.');
     // How a link gets into the desktop app, which no click reaches (D366, D370).
-    const how = t('In the Topo app: Export, Open a link…, and paste the link.');
+    const how = t('In the Topo app: File, Open a link…, and paste the link.');
     const mailTail = link ? [keep, t('Infrastructure link:'), '', ...pass, how] : fileLine;
     const notes = e.notes || '';
     const full = head(notes);

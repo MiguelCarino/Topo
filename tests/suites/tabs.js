@@ -119,10 +119,35 @@ window.addEventListener('load', () => { setTimeout(() => {
   // menu open on first paint. It must be *computed* hidden, not just flagged.
   ok('the export panel is genuinely hidden at load (not open behind display:flex)',
      getComputedStyle(menu).display === 'none', getComputedStyle(menu).display);
-  ['copyUrlBtn', 'exportPngBtn', 'exportWebpBtn', 'exportSvgBtn', 'exportJsonBtn', 'importFileBtn', 'saveTemplateBtn'].forEach((id) => {
+  ['copyUrlBtn', 'exportPngBtn', 'exportWebpBtn', 'exportSvgBtn'].forEach((id) => {
     const el = document.getElementById(id);
     ok(`${id} now lives inside the menu`, !!el && menu.contains(el));
   });
+  // Since the split (docs/SCOPE.md D467): File holds the network itself, Export
+  // only what leaves Topo, and This network the editors of its own data.
+  const fileMenu = document.getElementById('fileMenu');
+  ['newNetworkBtn', 'myNetworksBtn', 'importFileBtn', 'openLinkBtn', 'saveNetworkBtn', 'exportJsonBtn', 'saveTemplateBtn', 'importAnyBtn', 'historyBtn', 'restorePointsBtn', 'networkLogBtn'].forEach((id) => {
+    const el = document.getElementById(id);
+    ok(`${id} lives in the File menu`, !!el && !!fileMenu && fileMenu.contains(el));
+  });
+  ['reportBtn', 'monitorReportBtn', 'providerReportBtn', 'reportProblemMenuBtn', 'csvMenuBtn', 'exportNetboxBtn'].forEach((id) => {
+    const el = document.getElementById(id);
+    ok(`${id} lives in the Export menu`, !!el && menu.contains(el));
+  });
+  const overview = document.getElementById('networkOverviewPane');
+  ['listsBtn', 'zonesBtn', 'billBtn', 'lifeTypesBtn2'].forEach((id) => {
+    const el = document.getElementById(id);
+    ok(`${id} lives in the This network overview, in no menu`, !!el && !!overview && overview.contains(el) && !el.closest('[role="menu"]'));
+  });
+  // Neither menu grows back into one long list: at most 11 items each in the full editor.
+  const items = (m) => [...m.querySelectorAll('.cs-menu-item')].length;
+  ok('each menu holds at most 11 items', items(menu) <= 11 && items(fileMenu) <= 11, `${items(fileMenu)} + ${items(menu)}`);
+  // One bar menu open at a time: opening Export closes File.
+  document.getElementById('fileMenuBtn').click();
+  const fileOpen = !fileMenu.hidden;
+  menuBtn.click();
+  ok('opening Export closes File', fileOpen && fileMenu.hidden && menuOpen() && document.getElementById('fileMenuBtn').getAttribute('aria-expanded') === 'false');
+  key('Escape');
   menuBtn.click();
   ok('clicking the trigger opens the menu', menuOpen() && menuBtn.getAttribute('aria-expanded') === 'true');
   key('Escape');

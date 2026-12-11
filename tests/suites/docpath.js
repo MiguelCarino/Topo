@@ -303,7 +303,7 @@ window.addEventListener('load', async () => {
 
   // ---- 8. Clear is gone from the toolbar and the handy bar ----
   ok('the toolbar has no Clear', !document.getElementById('clearCanvasBtn'));
-  ok('New network sits in the Export menu', !!document.querySelector('#exportMenu #newNetworkBtn'));
+  ok('New network sits in the File menu', !!document.querySelector('#fileMenu #newNetworkBtn'));
   ok('the handy bar has no Clear', !document.getElementById('handyClear'));
   const report = document.getElementById('handyReport');
   ok('its slot went to the report', !!report && report.parentNode.id === 'handyBar');

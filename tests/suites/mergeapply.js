@@ -15,7 +15,7 @@
 //   F. a stale plan (the conflicts changed since the review): nothing
 //      written; the restore point question cancelled: nothing written;
 //      one merge at a time;
-//   G. the log shown: the Export menu's Network log… once there is one,
+//   G. the log shown: the File menu's Network log… once there is one,
 //      the dialog's rows newest first, a tampered entry hinted, the card's
 //      ≡ tool;
 //   H. the report's Network log tick: off by default, printed when ticked,
@@ -205,7 +205,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
 
     // ---- G. The log shown ----
     renderDocBar();
-    ok('G1 the Export menu offers the Network log once there is one', !document.getElementById('networkLogBtn').classList.contains('hidden'));
+    ok('G1 the File menu offers the Network log once there is one', !document.getElementById('networkLogBtn').classList.contains('hidden'));
     openLogDialog('m11');
     const rows = [...document.querySelectorAll('#logList .log-row')];
     ok('G2 a row per entry, newest first', rows.length === 2 && rows[0].dataset.id === state.log[1].id && rows[1].dataset.id === 'lg_old1');
