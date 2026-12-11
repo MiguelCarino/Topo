@@ -608,6 +608,21 @@
                                 <input type="text" id="propPoeDraw" data-keys="code" class="input mono" autocomplete="off" placeholder="6.5 · class 2" />
                             </div>
                         </div>
+                        <!-- Energy use (document v23, js/ui.js renderPowerRow): its
+                             declared average watts and hours a day. A device powered
+                             over PoE says which box feeds it instead. Not on a cloud,
+                             a VM or a container. -->
+                        <div id="powerRow" class="prop-grid hidden">
+                            <div>
+                                <label class="prop-lbl" for="propPowerW" data-i18n>Average power (W)</label>
+                                <input type="text" id="propPowerW" data-keys="dec" class="input mono" autocomplete="off" placeholder="—" />
+                            </div>
+                            <div>
+                                <label class="prop-lbl" for="propPowerHours" data-i18n>Hours a day</label>
+                                <input type="text" id="propPowerHours" data-keys="dec" class="input mono" autocomplete="off" placeholder="24" />
+                            </div>
+                        </div>
+                        <p id="powerViaRow" class="prop-via hidden"></p>
 
                         <!-- Netplan hand-off: an action, not a stored setting. It used to be
                              a per-node "Network config file" checkbox (netcfg) that revealed

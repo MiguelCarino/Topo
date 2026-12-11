@@ -83,7 +83,10 @@ function renderGroupsPanel(force) {
     const list = document.getElementById('groupList');
     const tree = groupTree();
     const counts = groupCounts();
-    list.innerHTML = tree.length ? tree.map((e) => groupCardHtml(e, counts, tree)).join('')
+    // Energy use (v23): each area's figure over the bill's days, worked out
+    // once for every card.
+    const energy = new Map(energyTotals().areas.map((a) => [a.id, a]));
+    list.innerHTML = tree.length ? tree.map((e) => groupCardHtml(e, counts, tree, energy)).join('')
         : `<p class="rail-note">${escapeHtml(t('No groups yet. Add a building, a room or a rack with + Group, then put devices in it from their Asset section.'))}</p>`
             + (locationsToGroup().length ? `<div class="grp-from-loc">
                 <p class="rail-note">${escapeHtml(t('Some devices have a location typed in. Topo can read the groups out of it: "Building A / Server room / Rack 3" becomes three groups, one inside the other.'))}</p>
@@ -95,7 +98,7 @@ function renderGroupsPanel(force) {
 
 const devicesText = (n) => t(n === 1 ? '{n} device' : '{n} devices', { n });
 
-function groupCardHtml({ group: g, depth }, counts, tree = groupTree()) {
+function groupCardHtml({ group: g, depth }, counts, tree = groupTree(), energy = null) {
     const id = escapeHtml(g.id);
     const open = _grpEditOpen.has(g.id);
     const deep = counts.deep.get(g.id) || 0, own = counts.own.get(g.id) || 0;
@@ -121,6 +124,7 @@ function groupCardHtml({ group: g, depth }, counts, tree = groupTree()) {
             <span class="chip-tag">${escapeHtml(kind)}</span>
         </div>
         <div class="net-line${deep ? '' : ' net-muted'}">${escapeHtml(count)}</div>
+        ${groupEnergyLineHtml(energy && energy.get(g.id))}
         <div class="net-actions">
             <button type="button" class="link-btn" data-act="members" data-grp="${id}" ${deep ? '' : 'disabled'}
                 title="${escapeHtml(t('Select every device in this group, and in the groups inside it, and show them on the map'))}">${escapeHtml(t('Select members'))}</button>
@@ -162,9 +166,35 @@ function groupCardHtml({ group: g, depth }, counts, tree = groupTree()) {
                     ${providerAddOptionsHtml(providerRefsOf(g))}
                 </select>
             </div>
+            <div>
+                <label class="prop-lbl" for="grp-${id}-powerW">${escapeHtml(t('Average power (W)'))}</label>
+                <input id="grp-${id}-powerW" type="text" class="input mono" data-field="powerW" data-grp="${id}" autocomplete="off" placeholder="—"
+                    value="${escapeHtml(asPowerW(g.powerW) === undefined ? '' : wattsText(asPowerW(g.powerW)))}"${keyboardAttrs(schemaKeys(GROUP_FIELDS, 'powerW'), { quiet: true })}>
+            </div>
+            <div>
+                <label class="prop-lbl" for="grp-${id}-powerHours">${escapeHtml(t('Hours a day'))}</label>
+                <input id="grp-${id}-powerHours" type="text" class="input mono" data-field="powerHours" data-grp="${id}" autocomplete="off" placeholder="24"
+                    value="${escapeHtml(asPowerHours(g.powerHours) === undefined ? '' : wattsText(asPowerHours(g.powerHours)))}"${keyboardAttrs(schemaKeys(GROUP_FIELDS, 'powerHours'), { quiet: true })}>
+            </div>
             ${rack ? rackSizeFieldsHtml(g, 'grp') : ''}
         </div>
     </article>`;
+}
+
+// Energy use (v23, js/energy.js): one line under the count, once the area
+// has a figure of its own or devices that declare one. Over the last bill's
+// days when there is a bill, else a day's worth. Declared, never measured.
+const energyNumber = (x) => wattsText(Math.round(x * 10) / 10);
+function groupEnergyLineHtml(a) {
+    if (!a || a.daily === null) return '';
+    const kwh = a.kwh !== null
+        ? t('≈ {kwh} kWh over the bill\'s days', { kwh: energyNumber(a.kwh) })
+        : t('≈ {kwh} kWh a day', { kwh: energyNumber(a.daily) });
+    const parts = [kwh];
+    if (a.declared && a.breakdown !== null) parts.push(t('{kwh} kWh of it listed inside', { kwh: energyNumber(a.kwh !== null ? a.breakdownKwh : a.breakdown) }));
+    if (!a.declared && a.covered < a.counted) parts.push(t('from {n} of {m} devices', { n: a.covered, m: a.counted }));
+    const over = a.over ? `<div class="net-line grp-energy-over">${escapeHtml(t('What is listed inside adds up to more than this area\'s figure.'))}</div>` : '';
+    return `<div class="net-line grp-energy">${escapeHtml(parts.join(' · '))}</div>${over}`;
 }
 
 // ---- Editing a group ----
@@ -189,6 +219,16 @@ function onGroupField(e) {
         return;
     }
     if (e.type !== 'change') return;
+    // Energy use (v23): written when the field is left, one undo step; what
+    // does not read as watts or hours is refused and the field shows it again.
+    if (key === 'powerW' || key === 'powerHours') {
+        const text = String(el.value).trim();
+        const v = !text ? undefined : (key === 'powerW' ? powerWFromText : powerHoursFromText)(text);
+        if (v === null) showToast(t(key === 'powerW' ? 'Watts are a number from 0.1 to 99999. Nothing was changed.' : 'Hours a day are a number from 0.1 to 24. Nothing was changed.'));
+        else if (v !== g[key]) batch(() => { if (v === undefined) delete g[key]; else g[key] = v; save(); });
+        refreshGroupViews(true);
+        return;
+    }
     if (key === 'kind') { changeGroupKind(g, el.value); return; }
     if (key === 'providers') { addProviderTo(g, el.value).then(() => refreshGroupViews(true)); return; }
     if (key === 'parent') {

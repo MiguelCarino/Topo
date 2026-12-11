@@ -58,7 +58,8 @@
 //                poe (a port with PoE, a switch with a PoE budget, a device
 //                with a PoE draw), zone (a zone firewall, a device in a
 //                security zone; an interface row by its own zone, so
-//                -has:zone lists a firewall's unzoned interfaces), history (any past value
+//                -has:zone lists a firewall's unzoned interfaces), power (declared
+//                average watts of its own, v23; also watts, energy), history (any past value
 //                in this browser's address history, js/trail.js)
 //   zone:        a security zone by name (document v22): the firewall that
 //                has it, the interface in it, and the devices that lie in it
@@ -250,13 +251,16 @@ const Q_HAS = {
         || (canDrawPoe(n.type) && asPoeDraw(n.poeDraw) !== undefined),
     // A zone firewall, or a device lying in one of its zones (v22).
     zone: (n) => isZoneFirewall(n) || zonesHolding(n).length > 0,
+    // Declared average power of its own (energy use, v23).
+    power: (n) => canHoldPower(n) && asPowerW(n.powerW) !== undefined,
     // Any past value in this browser's trail (js/trail.js): browser-local.
     history: (n) => qHasHistory(n)
 };
 // has: values that read this browser's trail, never the document.
 const Q_HAS_LOCAL = ['history'];
 const Q_HAS_ALIAS = { zones: 'zone', findings: 'finding', problem: 'finding', warning: 'advisory', gw: 'gateway', address: 'ip', cables: 'cable', note: 'notes', groups: 'group',
-    fw: 'os', firmware: 'os', guest: 'guests', 'wi-fi': 'wifi', wireless: 'wifi', radio: 'wifi', providers: 'provider' };
+    fw: 'os', firmware: 'os', guest: 'guests', 'wi-fi': 'wifi', wireless: 'wifi', radio: 'wifi', providers: 'provider',
+    watts: 'power', energy: 'power' };
 const Q_HAS_LINK = {
     finding: (l) => !!qLinkSeverity(l),
     critical: (l) => qLinkSeverity(l) === 'bad',

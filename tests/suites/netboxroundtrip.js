@@ -24,7 +24,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('the exporter and the importer are loaded', !!(NB && NB.buildNetboxSet && I && I.get('netbox')));
     const NOT_CARRIED = ['annotations', 'report', 'searches', 'tableView', 'accepted', 'pinned', 'incidents', 'log', 'expectedLife', 'id', 'updated', 'rev', 'base', 'prior', 'v',
       // NetBox has no security zones (v22), as it has no address lists.
-      'zones', 'lists'];
+      'zones', 'lists',
+      // Nor the last electricity bill (v23): README.txt says so.
+      'bill'];
     const sortById = (l) => (Array.isArray(l) ? l.slice().sort((a, b) => String(a.id).localeCompare(String(b.id))) : l);
     const norm = (doc) => {
       const c = canonicalDoc(doc);

@@ -5245,8 +5245,8 @@ records.
 - **Energy use.** Declared watts on devices and areas set against the last
   electricity bill, with the part nothing listed accounts for
   (docs/energy-use-plan.md, D466). Stage 1, the format (v23) and the
-  arithmetic (js/energy.js), landed 2026-12-10; the editor, the bill dialog
-  and the report are stages 2 and 3.
+  arithmetic (js/energy.js), and stage 2, the editor, landed 2026-12-10; the
+  bill dialog and the report are stage 3.
 
 ## Order
 

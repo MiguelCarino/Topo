@@ -490,6 +490,8 @@ select.select option, select.input option, select.select optgroup { background: 
 /* The rail is 340px: the fleet textarea's 84px floor is a paragraph there, and
    a note is usually one line. It still grows by hand (resize: vertical). */
 .prop-notes { margin-top: 8px; }
+/* A device powered over PoE: which box feeds it, where its watts would be (js/ui.js renderPowerRow). */
+.prop-via { margin: 8px 0 0; font-size: var(--fs-micro); color: var(--text-sec); }
 .topo-rail .prop-notes .textarea { min-height: 52px; padding: 5px 8px; font-size: var(--fs-sm); border-radius: 6px; }
 .prop-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .prop-check .prop-lbl { margin: 0; }
@@ -694,6 +696,8 @@ select.select option, select.input option, select.select optgroup { background: 
 .net-line { font-size: var(--fs-micro); color: var(--text-sec); line-height: 1.4; overflow-wrap: anywhere; }
 .net-members { font-family: inherit; }
 .net-muted { color: var(--text-muted); font-weight: 400; }
+/* Energy use (js/groups.js groupEnergyLineHtml): an area whose listed contents add up to more than its own figure. */
+.grp-energy-over { color: var(--warn); }
 .net-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .net-actions .link-btn:disabled { color: var(--text-muted); cursor: default; text-decoration: none; }
 .net-edit { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); align-items: end; }

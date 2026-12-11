@@ -1985,11 +1985,11 @@ const NODE_FIELDS = [
     // v23 (docs/energy-use-plan.md), last so a device without them saves as
     // before: its declared average watts and hours a day ("Energy use" above).
     // Not on a cloud, a VM or a container.
-    { key: 'powerW', kind: 'raw', label: 'Average power (W)', keys: 'dec', csv: 'power_w',
+    { key: 'powerW', kind: 'raw', label: 'Average power (W)', keys: 'dec', csv: 'power_w', bulk: true, table: 'edit',
       read: (v, src) => (canHoldPower(src) ? asPowerW(v) : undefined),
       write: (v, src) => (canHoldPower(src) ? asPowerW(v) : undefined),
       fromText: (text) => powerWFromText(text) },
-    { key: 'powerHours', kind: 'raw', label: 'Hours a day', keys: 'dec', csv: 'power_hours_per_day',
+    { key: 'powerHours', kind: 'raw', label: 'Hours a day', keys: 'dec', csv: 'power_hours_per_day', bulk: true, table: 'edit',
       read: (v, src) => (canHoldPower(src) ? asPowerHours(v) : undefined),
       write: (v, src) => (canHoldPower(src) ? asPowerHours(v) : undefined),
       fromText: (text) => powerHoursFromText(text) }
