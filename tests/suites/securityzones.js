@@ -42,21 +42,21 @@ window.addEventListener('load', () => { setTimeout(async () => {
   try {
     setLocale('en');
     // ---- 1. The version ----
-    ok('the document version is 22', DOC_VERSION === 22);
-    ok('the schema it names is topo-v22.json', topoSchemaUrl() === 'https://topo.carino.systems/schema/topo-v22.json');
-    const schema = JSON.parse(await (await fetch('schema/topo-v22.json')).text());
-    ok('…and that file says so', schema.$id === topoSchemaUrl() && /document version 22/.test(schema.description));
+    ok('the document version is 22 or later', DOC_VERSION >= 22);
+    ok('the schema it names is the current one', topoSchemaUrl() === `https://topo.carino.systems/schema/topo-v${DOC_VERSION}.json`);
+    const schema = JSON.parse(await (await fetch(`schema/topo-v${DOC_VERSION}.json`)).text());
+    ok('…and that file says so', schema.$id === topoSchemaUrl() && new RegExp(`document version ${DOC_VERSION}`).test(schema.description));
     const v21 = { v: 21, nodes: [R1()], links: [], lists: [{ id: 'al1', name: 'Cameras', members: ['10.0.0.0/24'] }] };
     const frozen = show(v21);
     const m = migrateDoc(v21);
-    ok('a v21 document migrates with nothing but its v changed, input untouched', m.from === 21 && !m.newer && m.doc.v === 22 && show(v21) === frozen
+    ok('a v21 document migrates with nothing but its v changed, input untouched', m.from === 21 && !m.newer && m.doc.v === DOC_VERSION && show(v21) === frozen
       && show(Object.assign({}, m.doc, { v: 21 })) === frozen);
     open(v21);
-    ok('saved, it writes no zones', saved().v === 22 && !('zones' in saved()) && state.zones.length === 0);
-    const v23 = { v: 23, nodes: [R1()], links: [], zones: [{ id: 'sz1', name: 'X', device: 'r1', future: true }] };
-    ok('a v23 document is newer', migrateDoc(v23).newer === true);
-    open(v23);
-    ok('…and opens read-only, kept as it arrived', !!state.readOnly && show(state.readOnly.doc) === show(v23));
+    ok('saved, it writes no zones', saved().v === DOC_VERSION && !('zones' in saved()) && state.zones.length === 0);
+    const vNext = { v: DOC_VERSION + 1, nodes: [R1()], links: [], zones: [{ id: 'sz1', name: 'X', device: 'r1', future: true }] };
+    ok('a newer document is newer', migrateDoc(vNext).newer === true);
+    open(vNext);
+    ok('…and opens read-only, kept as it arrived', !!state.readOnly && show(state.readOnly.doc) === show(vNext));
     state.readOnly = null;
 
     // ---- 2. Reading ----

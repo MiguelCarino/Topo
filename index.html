@@ -177,6 +177,8 @@
                     <button id="listsBtn" data-adv class="cs-menu-item" role="menuitem">🛡 Address lists…</button>
                     <!-- A zone firewall's zones and the rules between them (js/zones.js). -->
                     <button id="zonesBtn" data-adv class="cs-menu-item" role="menuitem">🧱 Security zones…</button>
+                    <!-- The last electricity bill, set against the declared watts (js/assets.js, energy use v23). -->
+                    <button id="billBtn" data-adv class="cs-menu-item" role="menuitem">⚡ Electricity bill…</button>
                     <!-- The open network's log of merges (js/mergeapply.js): shown once it has one. -->
                     <button id="networkLogBtn" data-adv class="cs-menu-item hidden" role="menuitem">≡ Network log…</button>
                     <!-- Devices, interfaces, cables and findings as CSV / TSV, and a
@@ -599,6 +601,13 @@
                             <input type="checkbox" id="propNat">
                             <span class="prop-lbl">NAT / Masquerade</span>
                         </label>
+                        <!-- Power draw (js/ui.js renderPowerGroup): optional, so a
+                             section of its own, closed until opened; once opened it
+                             stays open for every device until closed (a preference
+                             of this browser). Its summary says what is set while it
+                             is closed. Not on a cloud, a VM or a container. -->
+                        <details id="powerGroup" class="asset-group power-group hidden">
+                            <summary class="asset-sum"><span data-i18n>Power draw</span><span id="powerSummary" class="asset-sum-note"></span></summary>
                         <!-- PoE (document v16, js/ui.js renderPoeDraw): what this
                              device draws from its cable, in watts or as a class
                              ("class 4"). Not on a cloud, a VM or a container. -->
@@ -608,6 +617,22 @@
                                 <input type="text" id="propPoeDraw" data-keys="code" class="input mono" autocomplete="off" placeholder="6.5 · class 2" />
                             </div>
                         </div>
+                        <!-- Energy use (document v23, js/ui.js renderPowerRow): its
+                             declared average watts and hours a day. A device powered
+                             over PoE says which box feeds it instead. Not on a cloud,
+                             a VM or a container. -->
+                        <div id="powerRow" class="prop-grid hidden">
+                            <div>
+                                <label class="prop-lbl" for="propPowerW" data-i18n>Average power (W)</label>
+                                <input type="text" id="propPowerW" data-keys="dec" class="input mono" autocomplete="off" placeholder="—" />
+                            </div>
+                            <div>
+                                <label class="prop-lbl" for="propPowerHours" data-i18n>Hours a day</label>
+                                <input type="text" id="propPowerHours" data-keys="dec" class="input mono" autocomplete="off" placeholder="24" />
+                            </div>
+                        </div>
+                        <p id="powerViaRow" class="prop-via hidden"></p>
+                        </details>
 
                         <!-- Netplan hand-off: an action, not a stored setting. It used to be
                              a per-node "Network config file" checkbox (netcfg) that revealed
@@ -2897,6 +2922,41 @@
                     </div>
                 </div>
             </div>
+            <!-- Energy use (document v23, js/assets.js "The last electricity bill"):
+                 the days the last bill covers and its kWh, and what the declared
+                 watts come to against it. No money is asked. -->
+            <div id="billDialog" class="modal-scrim" hidden>
+                <div class="modal topo-paste topo-bill" role="dialog" aria-modal="true" aria-labelledby="billTitle">
+                    <div class="modal-head">
+                        <h2 id="billTitle" class="modal-title" data-i18n>Last electricity bill</h2>
+                        <button type="button" class="modal-x" data-close data-i18n-aria-label aria-label="Close">✕</button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="ask-msg paste-blurb" data-i18n>The days your last bill covers and the kWh it charges, as printed on it. Topo sets them against the watts declared on devices and areas, and says how much of the bill nothing listed accounts for. Saved with the network. The amount to pay is not asked.</p>
+                        <div class="prop-grid">
+                            <div>
+                                <label class="prop-lbl" for="billFrom" data-i18n>First day</label>
+                                <input type="date" id="billFrom" class="input mono" />
+                            </div>
+                            <div>
+                                <label class="prop-lbl" for="billTo" data-i18n>Last day</label>
+                                <input type="date" id="billTo" class="input mono" />
+                            </div>
+                            <div class="span2">
+                                <label class="prop-lbl" for="billKwh" data-i18n>kWh on the bill</label>
+                                <input type="text" id="billKwh" data-keys="int" class="input mono" autocomplete="off" placeholder="1250" />
+                            </div>
+                        </div>
+                        <p id="billMsg" class="bill-msg" role="status"></p>
+                        <div id="billSummary" class="bill-summary"></div>
+                    </div>
+                    <div class="modal-foot">
+                        <button type="button" id="billRemoveBtn" class="btn" data-i18n>Remove the bill</button>
+                        <button type="button" class="btn" data-close data-i18n>Close</button>
+                        <button type="button" id="billSaveBtn" class="btn btn-primary" data-i18n>Save</button>
+                    </div>
+                </div>
+            </div>
             <div id="lifeDialog" class="modal-scrim" hidden>
                 <div class="modal topo-paste topo-life" role="dialog" aria-modal="true" aria-labelledby="lifeTitle">
                     <div class="modal-head">
@@ -3173,6 +3233,7 @@
     <script src="js/rail.js"></script>
     <script src="js/i18n.js"></script>
     <script src="js/model.js"></script>
+    <script src="js/energy.js"></script>
     <script src="js/data.js"></script>
     <script src="js/diagnostics.js"></script>
     <script src="js/ui.js"></script>

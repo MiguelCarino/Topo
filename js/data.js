@@ -1355,24 +1355,34 @@ Object.keys(SIMPLE_SAMPLES).forEach((key) => applySampleExtras(templatesData[key
 
 // ---- Power in the samples ----
 // Every sample carries what its equipment draws, so the Table can be sorted
-// by it and the PoE checks and report have something to show.
+// by it and the PoE checks, the energy use and the report have something to
+// show.
 //
-// - A "Watts" number column (a custom column, FORMAT.md "Custom columns"):
-//   a typical average draw while on, by type, or by name where one type
-//   spans from a phone to a scanner. Typical figures, not measured ones.
-//   It is the trial docs/energy-use-plan.md calls stage 0.
+// - Declared power (energy use, document v23): each device's average watts
+//   while on (powerW), by type, or by name where one type spans from a phone
+//   to a scanner, and for PCs and printers the hours a day they are on
+//   (powerHours, 9; everything else is on all day). Typical figures, not
+//   measured ones.
 // - PoE: a camera, a desk phone or an access point cabled into a switch
 //   port takes its power from it: a PoE draw on the device, PoE on the
 //   port ('af', or 'at' for an access point) and a budget on the switch,
 //   kept well under so no near-budget note shows. Such a device has no
-//   Watts of its own: its power is in its switch's figure, which adds what
+//   watts of its own: its power is in its switch's figure, which adds what
 //   the switch hands out (at 90 % efficiency) to its own draw, so nothing
 //   is counted twice.
 //
 // Left without PoE: Common Errors (its seven faults are what it teaches),
 // the Offline tiers (their diagram is a bill of materials), and Full
-// Showcase, which already shows PoE its own way. All three get Watts.
-const POWER_COLUMN = { id: 'c1', name: 'Watts', kind: 'number' };
+// Showcase, which already shows PoE its own way. All three get watts.
+//
+// - A last electricity bill on Smart Home and the Imaging Centre, the first
+//   two networks on the start page, so the kWh over the bill and the part
+//   not itemised have something to show.
+const POWER_DAY_TYPES = { pc: 9, printer: 9 };
+const POWER_BILLS = {
+    house: { from: '2026-09-15', to: '2026-11-13', kwh: 520 },
+    imaging: { from: '2026-10-01', to: '2026-10-31', kwh: 61800 }
+};
 const POWER_NO_POE = new Set(['errors', 'offlineLean', 'offlineBalanced', 'offlineExtended', 'showcase']);
 const POWER_POE = { camera: { draw: 6.49, port: 'af' }, voip: { draw: 5.1, port: 'af' }, ap: { draw: 13, port: 'at' } };
 const POWER_BUDGETS = [65, 120, 240, 370];
@@ -1420,13 +1430,14 @@ function applySamplePower(doc, key) {
             if (sw.poeBudget === undefined) sw.poeBudget = POWER_BUDGETS.find((b) => used <= b * 0.6) || POWER_BUDGETS[POWER_BUDGETS.length - 1];
         });
     }
-    doc.columns = [...(doc.columns || []).filter((c) => c.id !== POWER_COLUMN.id), { ...POWER_COLUMN }];
     doc.nodes.forEach((n) => {
-        if (!canDrawPoe(n.type) || n.poeDraw !== undefined) return;
+        if (!canHoldPower(n) || n.poeDraw !== undefined) return;
         const w = sampleWatts(n);
         if (w == null) return;
-        n.extra = { ...(n.extra || {}), [POWER_COLUMN.id]: Math.round(w + (fed.get(n.id) || 0) / 0.9) };
+        n.powerW = Math.round(w + (fed.get(n.id) || 0) / 0.9);
+        if (POWER_DAY_TYPES[n.type]) n.powerHours = POWER_DAY_TYPES[n.type];
     });
+    if (POWER_BILLS[key]) doc.bill = { ...POWER_BILLS[key] };
     return doc;
 }
 Object.keys(templatesData).forEach((key) => applySamplePower(templatesData[key], key));

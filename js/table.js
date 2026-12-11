@@ -401,9 +401,9 @@ function tvPoeCellText(poe) {
 // Whether anything in the network records PoE: a budget, a draw or a port.
 const tvPoeOffered = () => state.nodes.some((n) => asPoeBudget(n.poeBudget) !== undefined || asPoeDraw(n.poeDraw) !== undefined
     || (hasPortGrid(n) && Object.keys(n.portAttrs || {}).some((id) => portAttrOf(n, id).poe !== null)));
-function poeColumn(key, can, read) {
+function poeColumn(key, can, read, when = tvPoeOffered) {
     const f = tvField(NODE_FIELDS, key);
-    return schemaColumn(NODE_FIELDS, key, 'node', { mono: true, sort: 'num', editor: 'text', when: tvPoeOffered,
+    return schemaColumn(NODE_FIELDS, key, 'node', { mono: true, sort: 'num', editor: 'text', when,
         can: (row) => { const n = getNode(row.ref.nodeId); return !!n && can(n); },
         parse: (text) => { const v = String(text == null ? '' : text).trim(); if (!v || v === '—') return { value: undefined }; return fromTextResult(f.fromText, v); },
         get: (target) => (read(target[key]) === undefined ? '' : read(target[key])),
@@ -414,6 +414,34 @@ function poeColumn(key, can, read) {
         sortKey: (row) => { const n = getNode(row.ref.nodeId); const v = n && can(n) ? read(n[key]) : undefined; return v === undefined ? null : v; },
         show: (row) => { const n = getNode(row.ref.nodeId); if (!n || !can(n)) return shown('—', { muted: true }); return shown(read(n[key]) === undefined ? '' : wattsText(read(n[key]))); } });
 }
+// Energy use (document v23): offered once a device or a group declares
+// watts, or the network has a bill, so a network that never said anything
+// about it keeps its columns.
+const tvPowerOffered = () => !!state.bill || state.nodes.some((n) => asPowerW(n.powerW) !== undefined)
+    || (state.groups || []).some((g) => asPowerW(g.powerW) !== undefined);
+// A device's watts and hours: not on a cloud, a VM or a container, nor on a
+// device powered over PoE (its power is in the box's figure).
+const tvPowerCan = (n) => canHoldPower(n) && !energyPoeFeeder(n, state.links, new Map(state.nodes.map((x) => [x.id, x])));
+// The worked-out figures (js/energy.js) once per pass over the rows: a sort
+// asks every row, and nothing changes in between.
+let _tvEnergy = null;
+function tvEnergyOf(id) {
+    if (!_tvEnergy) {
+        const e = energyTotals();
+        _tvEnergy = new Map(e.devices.map((d) => [d.id, d]));
+        Promise.resolve().then(() => { _tvEnergy = null; });
+    }
+    return _tvEnergy.get(id) || null;
+}
+// kWh over the last bill's days, worked out and never typed: offered once
+// there is a bill. A dash where the device holds no figure of its own.
+function tvEnergyColumn() {
+    const kwh = (row) => { const d = tvEnergyOf(row.ref.nodeId); return d && d.kwh !== null ? d.kwh : null; };
+    return { key: 'energyKwh', label: 'kWh on the bill\'s days', rec: 'node', editor: null, sort: 'num', mono: true, when: () => !!state.bill,
+        sortKey: (row) => kwh(row),
+        show: (row) => { const v = kwh(row); return v === null ? shown('—', { muted: true }) : shown(wattsText(Math.round(v * 10) / 10)); } };
+}
+
 // Whether an interface row holds VLANs of its own. Not a radio; not a bond
 // member (portVlans reads its bond's, js/model.js), and not a faceplate port
 // on a switch or an AP (its VLANs are the Ports tab's, node.portAttrs).
@@ -611,6 +639,11 @@ const TV_COLS = {
         // network that never said anything about it keeps its columns.
         poeColumn('poeBudget', (n) => hasPortGrid(n), asPoeBudget),
         poeColumn('poeDraw', (n) => canDrawPoe(n.type), asPoeDraw),
+        // Energy use (document v23): declared watts and hours a day, typed as
+        // the side panel reads them, and the kWh they come to over the bill.
+        poeColumn('powerW', tvPowerCan, asPowerW, tvPowerOffered),
+        poeColumn('powerHours', tvPowerCan, asPowerHours, tvPowerOffered),
+        tvEnergyColumn(),
         // Only a routing device does NAT (the sidebar shows the switch only
         // there), so the cell is a dash anywhere else.
         schemaColumn(NODE_FIELDS, 'nat', 'node', { label: 'NAT', editor: 'bool', sort: 'text', parse: tvBoolParse,

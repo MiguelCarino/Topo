@@ -49,12 +49,12 @@ const MERGE_VALUE_MAX = 160;
 const MERGE_KIND_ONE = {
     nodes: 'Device', links: 'Cable', networks: 'Subnet', groups: 'Group', wifi: 'Wi-Fi network', providers: 'Provider', watch: 'Watched address', lists: 'Address list', zones: 'Security zone', incidents: 'Problem report',
     annotations: 'Note', searches: 'Saved search', columns: 'Custom column', accepted: 'Accepted finding', pinned: 'Pinned finding',
-    report: 'Report header', expectedLife: 'Expected life by type', tableView: 'Table view', ifaces: 'Interface'
+    report: 'Report header', expectedLife: 'Expected life by type', tableView: 'Table view', bill: 'Last electricity bill', ifaces: 'Interface'
 };
 const MERGE_KIND_MANY = {
     nodes: 'Devices', links: 'Cables', networks: 'Subnets', groups: 'Groups', wifi: 'Wi-Fi networks', providers: 'Providers', watch: 'Watched addresses', lists: 'Address lists', zones: 'Security zones', incidents: 'Problem reports',
     annotations: 'Notes', searches: 'Saved searches', columns: 'Custom columns', accepted: 'Accepted findings', pinned: 'Pinned findings',
-    report: 'Report header', expectedLife: 'Expected life by type', tableView: 'Table view'
+    report: 'Report header', expectedLife: 'Expected life by type', tableView: 'Table view', bill: 'Last electricity bill'
 };
 // The status chips, in order; 'conflict' counts as the plan's 'conflicts'.
 const MERGE_CHIPS = [
@@ -155,6 +155,8 @@ function mergeValueText(kind, field, v, ctx) {
     if (kind === 'incidents' && field === 'visits' && Array.isArray(v)) return v.length === 1 ? t('One visit') : t('Visits: {n}', { n: v.length });
     if (kind === 'incidents' && (field === 'sentAt' || field === 'at') && Number.isFinite(v)) return new Date(v).toISOString().slice(0, 16).replace('T', ' ');
     if (typeof v === 'boolean') return v ? t('Yes') : t('No');
+    // The last electricity bill (v23) as it is printed: its days and kWh.
+    if (kind === 'bill' && v && typeof v === 'object' && Number.isInteger(v.kwh)) return t('{from} to {to}: {kwh} kWh', { from: v.from, to: v.to, kwh: v.kwh });
     // Port names as the box shows its first ports (GigabitEthernet1, …), not
     // the scheme's JSON (an import sets it from the interface names).
     if (field === 'portScheme' && v && typeof v === 'object' && !Array.isArray(v) && typeof portNameOf === 'function') {
@@ -381,7 +383,7 @@ function mergeRow(ctx, item, child) {
     kind.textContent = mergeKindText(item.kind);
     const label = document.createElement('span');
     label.className = 'merge-label';
-    const objectKind = ['report', 'expectedLife', 'tableView'].includes(item.kind);
+    const objectKind = ['report', 'expectedLife', 'tableView', 'bill'].includes(item.kind);
     label.textContent = objectKind ? '' : item.kind === 'incidents' ? mergeIncidentLabel(ctx, item) : (item.label || item.mineId || item.theirsId || '');
     head.append(mark, kind, label);
     if (item.matchedBy && item.matchedBy !== 'id' && item.matchedBy !== 'key' && MERGE_MATCHED_BY[item.matchedBy]) {

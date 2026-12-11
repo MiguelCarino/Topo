@@ -687,6 +687,84 @@ lifeEl('lifeList').addEventListener('keydown', (e) => {
 lifeEl('lifeResetBtn').addEventListener('click', () => { if (setExpectedLife({})) renderLifeDialog(); });
 lifeEl('lifeDialog').querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeLifeDialog));
 
+// ---- The last electricity bill (doc.bill, energy use v23) ----
+// Its first and last day and its kWh, as printed (billKwhFromText reads
+// "1,250" and refuses "1,25"), kept by Save as one undo step; Remove takes it
+// away. Under the fields, what the declared watts come to against the saved
+// bill (energyTotals, js/energy.js): never scaled to it, and the part
+// nothing listed accounts for said as its own line.
+const billEl = (id) => document.getElementById(id);
+const billNumber = (x) => wattsText(Math.round(x * 10) / 10);
+const billShare = (x) => `${Math.round(x * 100)} %`;
+function billSummaryLines(e = energyTotals()) {
+    if (!e.bill) return [];
+    const lines = [t('{from} to {to}: {days} days, {kwh} kWh.', { from: e.bill.from, to: e.bill.to, days: e.bill.days, kwh: e.bill.kwh })];
+    if (e.kwh === null) lines.push(t('Nothing here declares its watts yet: give devices or areas an Average power (W) to set them against the bill.'));
+    else if (e.overBill) lines.push(t('What is declared adds up to {kwh} kWh, more than the bill\'s {bill} kWh: check the hours a day or the watts.', { kwh: billNumber(e.kwh), bill: e.bill.kwh }));
+    else {
+        lines.push(t('Declared: {kwh} kWh, {share} of the bill.', { kwh: billNumber(e.kwh), share: billShare(e.share) }));
+        lines.push(t('Not itemised: {kwh} kWh, {share}. That is what nothing listed here accounts for: lights, air conditioning, and devices with no figure.', { kwh: billNumber(e.notItemised), share: billShare(1 - e.share) }));
+    }
+    if (e.unfigured.length) lines.push(t(e.unfigured.length === 1 ? 'One device that counts has no figure.' : '{n} devices that count have no figure.', { n: e.unfigured.length }));
+    return lines;
+}
+function renderBillDialog() {
+    const b = state.bill;
+    billEl('billFrom').value = b ? b.from : '';
+    billEl('billTo').value = b ? b.to : '';
+    billEl('billKwh').value = b ? String(b.kwh) : '';
+    billEl('billKwh').classList.remove('bad');
+    billEl('billMsg').textContent = '';
+    const ro = !!state.readOnly;
+    ['billFrom', 'billTo', 'billKwh'].forEach((id) => { billEl(id).disabled = ro; });
+    billEl('billSaveBtn').classList.toggle('hidden', ro);
+    billEl('billRemoveBtn').classList.toggle('hidden', ro || !b);
+    const box = billEl('billSummary');
+    box.replaceChildren(...billSummaryLines().map((line) => { const p = document.createElement('p'); p.textContent = line; return p; }));
+}
+// Writes the bill (null for none), one undo step, and redraws what reads it.
+function setBill(next) {
+    if (readOnlyRefuses()) return false;
+    batch(() => { state.bill = next ? asBill(next) || null : null; save(); renderCanvasOnly(); });
+    if (typeof tableShown === 'function' && tableShown()) renderTableView(true);
+    if (typeof renderGroupsPanel === 'function') renderGroupsPanel(true);
+    refreshSelectedNodeDiagnostics();
+    return true;
+}
+// What the fields say -> a bill, or the reason it is none.
+function billFromFields() {
+    const from = billEl('billFrom').value, to = billEl('billTo').value, text = billEl('billKwh').value.trim();
+    const kwh = billKwhFromText(text);
+    if (!from || !to || !text) return { why: t('Give the first and the last day the bill covers, and its kWh.') };
+    if (kwh === null) return { why: t('Write the whole kWh as the bill prints it, for example 1250.'), kwh: true };
+    const bill = asBill({ from, to, kwh });
+    if (!bill) return { why: t('The first day comes on or before the last, at most 550 days before it.') };
+    return { bill };
+}
+const refreshBillDialog = () => { if (!billEl('billDialog').hidden) renderBillDialog(); };
+function openBillDialog() {
+    const scrim = billEl('billDialog');
+    if (window.CarinoUI) CarinoUI.modal.open(scrim, {});
+    else scrim.hidden = false;
+    renderBillDialog();
+}
+function closeBillDialog() {
+    const scrim = billEl('billDialog');
+    if (window.CarinoUI && CarinoUI.modal.isOpen(scrim)) CarinoUI.modal.close(scrim, 'answered');
+    else scrim.hidden = true;
+}
+billEl('billBtn').addEventListener('click', openBillDialog);
+billEl('billSaveBtn').addEventListener('click', () => {
+    const r = billFromFields();
+    billEl('billKwh').classList.toggle('bad', !!r.kwh);
+    if (!r.bill) { billEl('billMsg').textContent = r.why; return; }
+    if (JSON.stringify(r.bill) !== JSON.stringify(state.bill)) setBill(r.bill);
+    renderBillDialog();
+    billEl('billMsg').textContent = t('Saved.');
+});
+billEl('billRemoveBtn').addEventListener('click', () => { if (setBill(null)) renderBillDialog(); });
+billEl('billDialog').querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeBillDialog));
+
 // The calendar beside a date field: the browser's own picker, on a hidden
 // date input under the field. It opens on the field's date (a month or a
 // year alone on its first day), and what is picked is written into the

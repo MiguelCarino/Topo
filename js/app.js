@@ -1346,9 +1346,10 @@ function serializeDoc() {
     // `columns` and `tableView` (v13): the custom columns and the Devices
     // table's arrangement (js/model.js "Custom columns"). And `searches`
     // (v16): the saved searches, through SEARCH_FIELDS, no key when none.
-    // And `log` (v17): the network log, through LOG_FIELDS, last, no key
-    // when it is empty (js/model.js "Network log").
-    return { v: DOC_VERSION, nodes: state.nodes.map(serializeNode), links: state.links.map(serializeLink), networks: serializeNetworks(state.networks), groups: serializeGroups(state.groups), wifi: serializeWifi(state.wifi), providers: serializeProviders(state.providers), watch: serializeWatch(state.watch), lists: serializeLists(state.lists), zones: serializeZones(state.zones, state.nodes), accepted: serializeAccepted(state.accepted), pinned: serializePinned(state.pinned), expectedLife: serializeExpectedLife(state.expectedLife), annotations: state.annotations.length ? state.annotations.map(serializeAnnotation) : undefined, report: serializeReportMeta(state.report), columns: serializeCustomColumns(state.columns), tableView: serializeTableView(state.tableView), searches: serializeSearches(state.searches), incidents: serializeIncidents(state.incidents), log: serializeLog(state.log) };
+    // And `bill` (v23): the last electricity bill, no key when none
+    // (js/model.js "Energy use"). And `log` (v17): the network log, through
+    // LOG_FIELDS, last, no key when it is empty (js/model.js "Network log").
+    return { v: DOC_VERSION, nodes: state.nodes.map(serializeNode), links: state.links.map(serializeLink), networks: serializeNetworks(state.networks), groups: serializeGroups(state.groups), wifi: serializeWifi(state.wifi), providers: serializeProviders(state.providers), watch: serializeWatch(state.watch), lists: serializeLists(state.lists), zones: serializeZones(state.zones, state.nodes), accepted: serializeAccepted(state.accepted), pinned: serializePinned(state.pinned), expectedLife: serializeExpectedLife(state.expectedLife), annotations: state.annotations.length ? state.annotations.map(serializeAnnotation) : undefined, report: serializeReportMeta(state.report), columns: serializeCustomColumns(state.columns), tableView: serializeTableView(state.tableView), searches: serializeSearches(state.searches), incidents: serializeIncidents(state.incidents), bill: asBill(state.bill), log: serializeLog(state.log) };
 }
 function encodeDoc(doc) { return btoa(encodeURIComponent(JSON.stringify(doc))); }
 
@@ -2021,6 +2022,8 @@ function applyDoc(json) {
     updateUndoButtons();
     // The Expected life by type dialog, if open, shows the step's values.
     if (typeof refreshLifeDialog === 'function') refreshLifeDialog();
+    // The bill's dialog likewise (energy use, v23): undo can take the bill away.
+    if (typeof refreshBillDialog === 'function') refreshBillDialog();
     // So do the address lists and the security zones: their controls hold
     // the records the step has just replaced.
     if (window.TopoLists && !document.getElementById('listsDialog').hidden) TopoLists.render();
@@ -2143,6 +2146,8 @@ function loadDocState(doc) {
     // The problem reports (v18), after the devices, groups and providers
     // they name: a reference to one the document lacks is dropped.
     state.incidents = normalizeIncidents(d.incidents, { nodes: state.nodes, groups: state.groups, providers: state.providers, watch: state.watch });
+    // The last electricity bill (v23), or none: assigned always, as the log.
+    state.bill = asBill(d.bill) || null;
     return { newer };
 }
 
@@ -2153,7 +2158,7 @@ function loadDocState(doc) {
 // list: a key one of them forgot (the log was the risk) would leave the
 // borrowed document's in the open one, and the next save would write it
 // into the open card.
-const DOC_STATE_KEYS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'zones', 'accepted', 'pinned', 'expectedLife', 'columns', 'tableView', 'searches', 'annotations', 'report', 'log', 'incidents'];
+const DOC_STATE_KEYS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'zones', 'accepted', 'pinned', 'expectedLife', 'columns', 'tableView', 'searches', 'annotations', 'report', 'log', 'incidents', 'bill'];
 function holdDocState() {
     const held = {};
     DOC_STATE_KEYS.forEach((k) => { held[k] = state[k]; });
@@ -3446,6 +3451,7 @@ function applyLocale(lang) {
     document.getElementById('historyBtn').textContent = `🕘 ${t('History…')}`;
     document.getElementById('listsBtn').textContent = `🛡 ${t('Address lists…')}`;
     document.getElementById('zonesBtn').textContent = `🧱 ${t('Security zones…')}`;
+    document.getElementById('billBtn').textContent = `⚡ ${t('Electricity bill…')}`;
     document.getElementById('networkLogBtn').textContent = `≡ ${t('Network log…')}`;
     document.getElementById('csvMenuBtn').innerHTML = `📊 ${t('Spreadsheet')} <span class="cs-menu-note">CSV · TSV</span>`;
     document.getElementById('reportBtn').innerHTML = `📋 ${t('Site report')} <span class="cs-menu-note">${t('printable')}</span>`;

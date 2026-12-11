@@ -2364,8 +2364,74 @@ function renderPoeDraw(node) {
         now: () => { const n = state.selectedType === 'node' ? getNode(state.selectedId) : null; return n ? asPoeDraw(n.poeDraw) : undefined; },
         read: (text) => { const v = poeDrawFromText(text); return v === null ? { error: true } : { value: v }; },
         write: (v) => { const n = state.selectedType === 'node' ? getNode(state.selectedId) : null; if (!n) return; if (v === undefined) delete n.poeDraw; else n.poeDraw = v; },
-        show: (v) => (v === undefined ? '' : wattsText(v))
+        show: (v) => (v === undefined ? '' : wattsText(v)),
+        after: () => { const n = state.selectedType === 'node' ? getNode(state.selectedId) : null; renderPowerRow(n); }
     });
+}
+
+// The Power draw section (index.html #powerGroup): the PoE draw and the
+// energy fields. Optional, so closed until opened; its open state is a view
+// preference of this browser, kept across devices and visits until it is
+// closed again, like the Asset section's. Shown only on what can hold power
+// (not a cloud, a VM or a container). Closed, its summary says what is set:
+// "200 W · 9 h a day", "PoE 6.5 W through SW-1".
+const POWER_OPEN_KEY = 'nettopo_power_open';
+function powerSummaryText(node) {
+    if (!node || !canHoldPower(node)) return '';
+    const feeder = energyPoeFeeder(node, state.links, new Map(state.nodes.map((n) => [n.id, n])));
+    const draw = asPoeDraw(node.poeDraw);
+    if (feeder && draw !== undefined) return t('PoE {w} W through {name}', { w: wattsText(draw), name: feeder.name || feeder.id });
+    const w = asPowerW(node.powerW), h = asPowerHours(node.powerHours);
+    const parts = [];
+    if (w !== undefined) parts.push(`${wattsText(w)} W` + (h !== undefined ? ` · ${t('{h} h a day', { h: wattsText(h) })}` : ''));
+    if (draw !== undefined) parts.push(t('PoE {w} W', { w: wattsText(draw) }));
+    return parts.join(' · ');
+}
+function renderPowerGroup(node) {
+    const group = document.getElementById('powerGroup');
+    if (!group) return;
+    group.classList.toggle('hidden', !node || !canHoldPower(node));
+    const sum = document.getElementById('powerSummary');
+    if (sum) sum.textContent = powerSummaryText(node);
+}
+(function wirePowerGroup() {
+    const group = document.getElementById('powerGroup');
+    if (!group) return;
+    try { group.open = localStorage.getItem(POWER_OPEN_KEY) === '1'; } catch (e) { /* storage blocked: closed */ }
+    group.addEventListener('toggle', () => {
+        try { localStorage.setItem(POWER_OPEN_KEY, group.open ? '1' : '0'); } catch (e) { /* storage blocked */ }
+    });
+})();
+
+// Energy use (index.html #powerRow, document v23): the device's declared
+// average watts and hours a day, on anything that can hold them
+// (canHoldPower). A device powered over PoE (energyPoeFeeder, js/energy.js)
+// says which box feeds it instead: its power is in that box's figure.
+function renderPowerRow(node) {
+    renderPowerGroup(node);
+    const row = document.getElementById('powerRow'), via = document.getElementById('powerViaRow');
+    const w = document.getElementById('propPowerW'), h = document.getElementById('propPowerHours');
+    if (!row || !via || !w || !h) return;
+    const on = !!node && canHoldPower(node);
+    const feeder = on ? energyPoeFeeder(node, state.links, new Map(state.nodes.map((n) => [n.id, n]))) : null;
+    row.classList.toggle('hidden', !on || !!feeder);
+    via.classList.toggle('hidden', !feeder);
+    via.textContent = feeder ? t('Powered through {name} over PoE: its power is in that box\'s figure.', { name: feeder.name || feeder.id }) : '';
+    [w, h].forEach((i) => i.classList.remove('bad'));
+    w.value = on && asPowerW(node.powerW) !== undefined ? wattsText(asPowerW(node.powerW)) : '';
+    h.value = on && asPowerHours(node.powerHours) !== undefined ? wattsText(asPowerHours(node.powerHours)) : '';
+    if (!on || w.dataset.wired) return;
+    w.dataset.wired = h.dataset.wired = '1';
+    const sel = () => (state.selectedType === 'node' ? getNode(state.selectedId) : null);
+    const wire = (input, key, as, fromText) => heldField(input, {
+        now: () => { const n = sel(); return n ? as(n[key]) : undefined; },
+        read: (text) => { const v = fromText(text); return v === null ? { error: true } : { value: v }; },
+        write: (v) => { const n = sel(); if (!n) return; if (v === undefined) delete n[key]; else n[key] = v; },
+        show: (v) => (v === undefined ? '' : wattsText(v)),
+        after: () => renderPowerGroup(sel())
+    });
+    wire(w, 'powerW', asPowerW, powerWFromText);
+    wire(h, 'powerHours', asPowerHours, powerHoursFromText);
 }
 
 // A free port's chip: the list opens on that port's label.
@@ -3002,6 +3068,7 @@ function clearPropertyInputs() {
     renderAssetFields(null);   // js/assets.js
     renderCableFields(null);
     renderPoeDraw(null);
+    renderPowerRow(null);
     document.getElementById('ifaceListContainer').innerHTML = '';
     document.getElementById('jumpGwBtn').classList.add('hidden');
     refreshNetcfgLink(null);
@@ -3426,6 +3493,7 @@ function selectNow(id, type) {
             propNat.onchange = (e) => { node.nat = e.target.checked; save(); renderNodeDiagnostics(node, drawnDiag(renderCanvasOnly())); };
         } else { natRow.classList.add('hidden'); }
         renderPoeDraw(node);   // PoE draw (W), on anything a cable can power
+        renderPowerRow(node);  // Energy use (v23): declared watts and hours a day
         refreshNetcfgLink(node); // "Open in Netplan ↗", host types only
         renderSiteRef(node);
         if (effectiveGw(node)) {

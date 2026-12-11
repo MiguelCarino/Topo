@@ -1665,6 +1665,7 @@ const FINDING_CHECK_NAMES = { 'ip-conflict': 'IP Conflict', 'mac-conflict': 'MAC
     'wifi-band': 'Wi-Fi band', 'wifi-ssid': 'SSID', 'wifi-subnet': 'Wi-Fi subnet', 'wifi-overlap': 'Channel overlap', 'wifi-plan': 'Channel plan',
     'wifi-security': 'Wi-Fi security', 'wifi-signal': 'Signal', provider: 'Provider', uplink: 'Way out', 'port-capacity': 'Port capacity', 'address-capacity': 'Address capacity', 'dhcp-pool': 'DHCP pool', firmware: 'Firmware',
     'poe-none': 'PoE power', 'poe-class': 'PoE power', 'poe-budget': 'PoE budget', 'poe-near': 'PoE budget',
+    'energy-over-bill': 'Energy use', 'energy-area-over': 'Energy use',
     'vlan-path': 'VLAN path', 'vlan-subnet': 'VLAN subnet', 'vlan-mismatch': 'VLAN mismatch',
     'zone-gap': 'Unzoned port', 'zone-return': 'One-way rule', 'zone-empty': 'Empty zone', 'zone-overlap': 'Two zones' };
 const findingCheckName = (key) => t(FINDING_CHECK_NAMES[key] || (NODE_CHECKS_BY_KEY[key] && NODE_CHECKS_BY_KEY[key].label) || key);
@@ -2120,6 +2121,30 @@ function capacityFindings() {
             detail: t('{name} draws {used} W of its {budget} W PoE budget ({pct}%).', { name, used: wattsText(load.used), budget: wattsText(load.budget), pct }),
             nodeIds: [node.id, ...load.devices], scope: `budget:${load.budget}` });
     });
+    // Energy use (v23, js/energy.js): two notes, info like the others, so
+    // listed and never counted. energy-over-bill: what is declared adds up to
+    // more than the last bill, scoped to that bill so a new one asks again;
+    // its devices are those that declare watts and those in an area that
+    // does. energy-area-over: what is listed inside an area adds up to more
+    // than the area's own figure, scoped to the area and its figure.
+    {
+        const e = energyTotals();
+        if (e.overBill) {
+            const ids = new Set(e.devices.map((d) => d.id));
+            e.areas.filter((a) => a.declared).forEach((a) => groupMembers(a.id, true).forEach((n) => ids.add(n.id)));
+            if (ids.size) out.push({ key: 'energy-over-bill', level: 'info', check: t('Energy use'), subject: t('Electricity bill'),
+                detail: t('What is declared adds up to {kwh} kWh, more than the bill\'s {bill} kWh: check the hours a day or the watts.', { kwh: wattsText(Math.round(e.kwh * 10) / 10), bill: e.bill.kwh }),
+                nodeIds: [...ids], scope: `bill:${e.bill.from}:${e.bill.to}:${e.bill.kwh}` });
+        }
+        e.areas.filter((a) => a.over).forEach((a) => {
+            const ids = groupMembers(a.id, true).map((n) => n.id);
+            if (!ids.length) return;
+            const name = a.name || t(groupKindName(a.kind));
+            out.push({ key: 'energy-area-over', level: 'info', check: t('Energy use'), subject: name,
+                detail: t('What is listed inside {name} adds up to {listed} kWh a day, more than its own {own}.', { name, listed: wattsText(Math.round(a.breakdown * 10) / 10), own: wattsText(Math.round(a.daily * 10) / 10) }),
+                nodeIds: ids, scope: `area:${a.id}:${a.watts}:${a.hours}` });
+        });
+    }
     // address-capacity: a subnet nearly out of free addresses, or out of
     // them (addressCapacityNote, js/model.js: countable IPv4, at least
     // ADDRESS_CAPACITY_MIN usable addresses, at most max(2, ceil(size / 10))
@@ -3113,7 +3138,9 @@ function currentDiagnosisNow() {
     // And the security zones (v22): an edit made only in the zone editor
     // changes the zone findings, and two documents alike but for their zones
     // (withDoc: a merge's preview, the library's cards) must not share them.
-    const key = `${lang}\u0000${checksDay()}\u0000${JSON.stringify(state.expectedLife || {})}\u0000${JSON.stringify(state.nodes, omitPosition)}\u0000${JSON.stringify(state.links)}\u0000${JSON.stringify(state.networks)}\u0000${JSON.stringify(state.groups || [])}\u0000${JSON.stringify(state.accepted || [])}\u0000${JSON.stringify(state.wifi || [])}\u0000${JSON.stringify(state.zones || [])}`;
+    // And the last electricity bill (v23): the energy notes read it (the
+    // groups' declared power is in state.groups already).
+    const key = `${lang}\u0000${checksDay()}\u0000${JSON.stringify(state.expectedLife || {})}\u0000${JSON.stringify(state.nodes, omitPosition)}\u0000${JSON.stringify(state.links)}\u0000${JSON.stringify(state.networks)}\u0000${JSON.stringify(state.groups || [])}\u0000${JSON.stringify(state.accepted || [])}\u0000${JSON.stringify(state.wifi || [])}\u0000${JSON.stringify(state.zones || [])}\u0000${JSON.stringify(state.bill || null)}`;
     if (diagnosisMemo && diagnosisMemo.key === key) {
         // Same network, but maybe not the same objects: undo, redo and
         // Back/Forward rebuild every node from the stored document, and a move

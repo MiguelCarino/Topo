@@ -153,8 +153,16 @@ const BULK_FIELD_OPTS = {
     poeBudget: { plain: true, can: (node) => hasPortGrid(node), skipWhy: 'Only a switch or an access point has a PoE budget.',
         get: (node) => (asPoeBudget(node.poeBudget) === undefined ? '' : asPoeBudget(node.poeBudget)) },
     poeDraw: { plain: true, can: (node) => canDrawPoe(node.type), skipWhy: 'A cloud, a VM or a container draws no PoE.',
-        get: (node) => (asPoeDraw(node.poeDraw) === undefined ? '' : asPoeDraw(node.poeDraw)) }
+        get: (node) => (asPoeDraw(node.poeDraw) === undefined ? '' : asPoeDraw(node.poeDraw)) },
+    // Energy use (document v23): declared watts and hours a day, read as the
+    // side panel reads them. Not on a cloud, a VM or a container, nor on a
+    // device powered over PoE (its power is in the box that feeds it).
+    powerW: { plain: true, can: (node) => bulkPowerCan(node), skipWhy: 'A cloud, a VM, a container or a device powered over PoE has no power figure of its own.',
+        get: (node) => (asPowerW(node.powerW) === undefined ? '' : asPowerW(node.powerW)) },
+    powerHours: { plain: true, can: (node) => bulkPowerCan(node), skipWhy: 'A cloud, a VM, a container or a device powered over PoE has no power figure of its own.',
+        get: (node) => (asPowerHours(node.powerHours) === undefined ? '' : asPowerHours(node.powerHours)) }
 };
+function bulkPowerCan(node) { return canHoldPower(node) && !energyPoeFeeder(node, state.links, new Map(state.nodes.map((n) => [n.id, n]))); }
 // A cable's medium is a pick of the five the canvas draws. It is compared as
 // drawn (effectiveMedium), as the table's Medium column does: a cable never
 // given one is drawn as UTP, and picking UTP for it is not a change. No Clear:
@@ -864,7 +872,7 @@ function bulkWrite(plan, doc) {
         Object.keys(op.set || {}).forEach((k) => {
             if (!/^x:/.test(k)) {
                 // A cleared PoE figure is no key, as the side panel leaves it.
-                if ((k === 'poeBudget' || k === 'poeDraw') && op.set[k] === '') delete node[k];
+                if (['poeBudget', 'poeDraw', 'powerW', 'powerHours'].includes(k) && op.set[k] === '') delete node[k];
                 else if (k === 'providers' && !(op.set[k] || []).length) delete node[k];   // none: no key
                 else node[k] = op.set[k];
                 return;

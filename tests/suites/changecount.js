@@ -58,7 +58,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
     annotations: [{ id: 'a1', x: 0, y: 50, text: 'Note' }],
     report: { site: 'Casa Roma' },
     // A problem report (v18).
-    incidents: [{ id: 'in1', at: 1762600000000, status: 'open', symptom: 'internet', nodeIds: ['p'], text: 'No internet', reporter: { name: 'Ana' } }]
+    incidents: [{ id: 'in1', at: 1762600000000, status: 'open', symptom: 'internet', nodeIds: ['p'], text: 'No internet', reporter: { name: 'Ana' } }],
+    bill: { from: '2026-09-15', to: '2026-11-13', kwh: 412 }
   });
   const edit = (fn) => { const d = fx(); fn(d); return d; };
   const both = (a, b) => [docChangeCount(a, b), docChangeCount(b, a)];
@@ -177,7 +178,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
       ['tableView', 'the table layout', (d) => { d.tableView = { devices: { hidden: ['mac', 'ip'] } }; }],
       ['report', 'a report header field', (d) => { d.report.client = 'Ana'; }],
       ['incidents', 'a problem report sent', (d) => { d.incidents[0].status = 'sent'; d.incidents[0].sentAt = 1762600100000; }],
-      ['incidents', 'a problem report added', (d) => { d.incidents.push({ id: 'in2', at: 1762600200000, status: 'open', symptom: 'printer', text: 'Jammed' }); }]
+      ['incidents', 'a problem report added', (d) => { d.incidents.push({ id: 'in2', at: 1762600200000, status: 'open', symptom: 'printer', text: 'Jammed' }); }],
+      ['bill', 'the last electricity bill', (d) => { d.bill = { from: '2026-11-14', to: '2027-01-13', kwh: 398 }; }]
     ];
     const silent = [], wrongCount = [], generic = [];
     cases.forEach(([key, label, fn]) => {

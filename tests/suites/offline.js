@@ -14,6 +14,9 @@ window.addEventListener('load', () => {
     state.nodes = tpl.nodes.map(normalizeLoadedNode);
     state.links = tpl.links.map(normalizeLoadedLink);
     state.networks = normalizeNetworks(tpl.networks);   // gateway and DNS live on the networks (R7)
+    // Its bill too (v23), or none: the page's first network (Smart Home) has
+    // one, and the energy notes would read it against this one's devices.
+    state.bill = asBill(tpl.bill) || null;
     autoBindLinks();
     return tpl;
   }

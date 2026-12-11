@@ -86,9 +86,9 @@ window.addEventListener('load', () => {
   // And since VLAN/PoE stage 2b (docs/BACKLOG.md feature 4) the Showcase's
   // two PoE switches and their powered devices (portAttrs, poeBudget,
   // poeDraw; tests/suites/vlanmodel.js holds the keys themselves).
-  // And every sample's Watts (a custom column's value, extra; js/data.js
+  // And every sample's declared power (powerW, powerHours: v23; js/data.js
   // "Power in the samples").
-  const LATER_KEYS = ['host', 'group', 'rackU', 'rackHeight', 'rackFace', 'rackDepth', 'serial', 'assetTag', 'providers', 'inService', 'serviced', 'serviceEvery', 'portAttrs', 'poeBudget', 'poeDraw', 'extra'];
+  const LATER_KEYS = ['host', 'group', 'rackU', 'rackHeight', 'rackFace', 'rackDepth', 'serial', 'assetTag', 'providers', 'inService', 'serviced', 'serviceEvery', 'portAttrs', 'poeBudget', 'poeDraw', 'extra', 'powerW', 'powerHours'];
   // The fourth: Wi-Fi (v12). Smart Home, Retail, Hotel, the Showcase and
   // Common Errors ship radios on their wireless interfaces and associations
   // on their wireless links, which the reference drops (a radio) or never
