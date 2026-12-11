@@ -188,9 +188,12 @@ window.addEventListener('load', () => { setTimeout(() => {
       // ports.csv last where a template records port facts (the Showcase's
       // PoE since VLAN/PoE stage 2b).
       const order = ((state.providers || []).length ? 'P' : '') + ((state.wifi || []).length ? 'SWGDIC' : 'SGDIC') + (state.nodes.some((n) => n.portAttrs) ? 'T' : '');
-      blank();
       const why = [];
-      [...order].forEach((s) => { const sh = sheetOf(sheets[s]); const pl = csvPlan(sh, csvAutoMap(sh), { createGroups: true });
+      // The samples' Watts column made again, as the review's "New column" does.
+      const colNames = (state.columns || []).map((c) => c.name);
+      blank();
+      [...order].forEach((s) => { const sh = sheetOf(sheets[s]); const m = csvAutoMap(sh).map((key, i) => (key || !colNames.includes(sh.headers[i]) ? key : CSV_NEW_COLUMN + sh.headers[i]));
+        const pl = csvPlan(sh, m, { createGroups: true });
         pl.rows.filter((r) => r.status === 'conflict').forEach((r) => why.push(`${r.name}: ${r.why}`)); applyCsvPlan(pl); });
       const got = devSig();
       if (got !== want || why.length) {

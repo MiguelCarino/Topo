@@ -164,9 +164,12 @@ window.addEventListener('load', () => { setTimeout(() => {
       const want = devSig();
       const sheets = { P: csvText(csvProvidersSheet()), S: csvText(csvSubnetsSheet()), G: csvText(csvGroupsSheet()), W: csvText(csvWifiSheet()), D: csvText(csvDevicesSheet()), I: csvText(csvInterfacesSheet()), C: csvText(csvCablesSheet()), T: csvText(csvPortsSheet()) };
       const order = ((state.providers || []).length ? 'P' : '') + ((state.wifi || []).length ? 'SWGDICT' : 'SGDICT');
+      // The samples' Watts column made again, as the review's "New column" does.
+      const colNames = (state.columns || []).map((c) => c.name);
       blank();
       const why = [];
-      [...order].forEach((s) => { const sh = sheetOf(sheets[s]); const pl = csvPlan(sh, csvAutoMap(sh), { createGroups: true });
+      [...order].forEach((s) => { const sh = sheetOf(sheets[s]); const m = csvAutoMap(sh).map((key, i) => (key || !colNames.includes(sh.headers[i]) ? key : CSV_NEW_COLUMN + sh.headers[i]));
+        const pl = csvPlan(sh, m, { createGroups: true });
         pl.errors.forEach((e) => why.push(`${s}: ${e}`));
         pl.rows.filter((r) => r.status === 'conflict').forEach((r) => why.push(`${s} ${r.name}: ${r.why}`)); applyCsvPlan(pl); });
       const got = devSig();
