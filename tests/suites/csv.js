@@ -449,10 +449,15 @@ window.addEventListener('load', () => { setTimeout(async () => {
     const devSig = () => state.nodes.map((n) => { const o = serializeNode(n); if (o.group) o.group = groupPathOf(n); return JSON.stringify(o); }).sort().join('\n');
     const grpSig = () => (serializeGroups(state.groups) || []).map((g) => JSON.stringify({ ...g, id: undefined, parent: undefined, path: groupPath(groupById(g.id)) })).sort().join('\n');
     const effSig = () => state.nodes.map((n) => `${n.id}:${effectiveGw(n)}|${effectiveDns(n)}`).sort().join(' ');
+    // The samples' own columns (the Watts every sample carries) come back as
+    // a person importing into a blank map makes them: the review's "New
+    // column" for a heading the map does not have.
+    const keepColumns = (sh, names) => csvAutoMap(sh).map((key, i) => (key || !names.includes(sh.headers[i]) ? key : CSV_NEW_COLUMN + sh.headers[i]));
     const full = { SGDIC: [], DICSG: [] };
     Object.keys(templatesData).forEach((key) => {
       loadDocState(cloneData(templatesData[key])); autoBindLinks();
       const want = { nodes: devSig(), cables: cableSig(), findings: fkeys(), nets: netSig(), grps: grpSig(), eff: effSig() };
+      const colNames = (state.columns || []).map((c) => c.name);
       const sheets = { P: csvText(csvProvidersSheet()), S: csvText(csvSubnetsSheet()), G: csvText(csvGroupsSheet()), W: csvText(csvWifiSheet()), D: csvText(csvDevicesSheet()), I: csvText(csvInterfacesSheet()), C: csvText(csvCablesSheet()), T: csvText(csvPortsSheet()) };
       const ports = state.nodes.some((n) => n.portAttrs) ? 'T' : '';
       // With Wi-Fi, the subnets and Wi-Fi sheets first whichever the order
@@ -468,7 +473,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
         // With the review's "make the groups the sheet names" ticked, as a
         // person importing devices.csv on its own would.
         const conflicts = [];
-        [...order].forEach((k) => { const sh = sheetOf(sheets[k]); const pl = csvPlan(sh, csvAutoMap(sh), { createGroups: true });
+        [...order].forEach((k) => { const sh = sheetOf(sheets[k]); const pl = csvPlan(sh, keepColumns(sh, colNames), { createGroups: true });
           pl.rows.filter((r) => r.status === 'conflict').forEach((r) => conflicts.push(`${r.name}: ${r.why}`)); applyCsvPlan(pl); });
         const got = { nodes: devSig(), cables: cableSig(), findings: fkeys(), nets: netSig(), grps: grpSig(), eff: effSig() };
         const diff = Object.keys(want).filter((k) => got[k] !== want[k]);

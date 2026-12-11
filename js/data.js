@@ -1353,6 +1353,84 @@ Object.keys(SAMPLE_EXTRAS).forEach((key) => { if (templatesData[key]) applySampl
 Object.keys(SIMPLE_SAMPLES).forEach((key) => applySampleExtras(templatesData[key + SIMPLE_SUFFIX],
     simpleSampleExtras(SIMPLE_SAMPLES[key]), key + SIMPLE_SUFFIX));
 
+// ---- Power in the samples ----
+// Every sample carries what its equipment draws, so the Table can be sorted
+// by it and the PoE checks and report have something to show.
+//
+// - A "Watts" number column (a custom column, FORMAT.md "Custom columns"):
+//   a typical average draw while on, by type, or by name where one type
+//   spans from a phone to a scanner. Typical figures, not measured ones.
+//   It is the trial docs/energy-use-plan.md calls stage 0.
+// - PoE: a camera, a desk phone or an access point cabled into a switch
+//   port takes its power from it: a PoE draw on the device, PoE on the
+//   port ('af', or 'at' for an access point) and a budget on the switch,
+//   kept well under so no near-budget note shows. Such a device has no
+//   Watts of its own: its power is in its switch's figure, which adds what
+//   the switch hands out (at 90 % efficiency) to its own draw, so nothing
+//   is counted twice.
+//
+// Left without PoE: Common Errors (its seven faults are what it teaches),
+// the Offline tiers (their diagram is a bill of materials), and Full
+// Showcase, which already shows PoE its own way. All three get Watts.
+const POWER_COLUMN = { id: 'c1', name: 'Watts', kind: 'number' };
+const POWER_NO_POE = new Set(['errors', 'offlineLean', 'offlineBalanced', 'offlineExtended', 'showcase']);
+const POWER_POE = { camera: { draw: 6.49, port: 'af' }, voip: { draw: 5.1, port: 'af' }, ap: { draw: 13, port: 'at' } };
+const POWER_BUDGETS = [65, 120, 240, 370];
+// First match wins: [type, name pattern or null, watts].
+const POWER_WATTS = [
+    ['dicom', /\bMRI\b/, 30000], ['dicom', /\bCT\b/, 12000], ['dicom', /X-ray|\bCR\b|\bDX\b/, 1500],
+    ['dicom', /Ultrasound/, 400], ['dicom', null, 300],
+    ['server', /GPU/, 450], ['server', /NAS|Mini PC|cold copies/, 35], ['server', /NVR/, 40],
+    ['server', /Proxmox|replica \(site/, 90], ['server', /PACS|VNA|DB |Database/, 300], ['server', /DNS/, 40],
+    ['server', null, 150],
+    ['pc', /Laptop/, 30], ['pc', /Edit|Reading|Radiolog|Streaming/, 200], ['pc', /Register|Teller|Kiosk|HMI/, 45],
+    ['pc', null, 60],
+    ['printer', /Film/, 300], ['printer', /Label|Receipt/, 15], ['printer', null, 35],
+    ['iot', /Robotic/, 1500], ['iot', /TV|IPTV/, 80], ['iot', /Radar Display/, 60], ['iot', /Vitals|Chart Plotter/, 25],
+    ['iot', /PLC|Engine|Forklift|Pump|AIS/, 15], ['iot', /Phone|Tablet|Scanner|Handheld|Sensor|Hub/, 4], ['iot', null, 10],
+    ['custom', /Radar/, 1500], ['custom', /ATM/, 250], ['custom', /ECDIS|SCADA/, 120], ['custom', /PBX|Phone System|Call Manager/, 60],
+    ['custom', /LTO/, 30], ['custom', null, 20],
+    ['router', /Core|Campus|Satellite/, 50], ['router', null, 12],
+    ['firewall', null, 35], ['edge', null, 40], ['vpn', /TACLANE/, 60], ['vpn', null, 15], ['loadbalancer', null, 120],
+    ['l3switch', /Fabric/, 350], ['l3switch', null, 150],
+    ['switch', /10G|Core|Storage|Web|Apps|Data/, 45], ['switch', null, 20],
+    ['ap', null, 14], ['camera', null, 7], ['voip', null, 5]
+];
+function sampleWatts(node) {
+    const row = POWER_WATTS.find(([type, re]) => type === node.type && (!re || re.test(node.name || '')));
+    return row ? row[2] : null;
+}
+function applySamplePower(doc, key) {
+    const byId = new Map(doc.nodes.map((n) => [n.id, n]));
+    const fed = new Map(); // switch id -> watts it hands out
+    if (!POWER_NO_POE.has(key)) {
+        doc.links.forEach((l) => {
+            if (!isExclusiveLink(l) || l.medium && l.medium !== 'utp') return;
+            [[l.source, l.sourceIface, l.target], [l.target, l.targetIface, l.source]].forEach(([swId, port, devId]) => {
+                const sw = byId.get(swId), dev = byId.get(devId), poe = dev && POWER_POE[dev.type];
+                if (!poe || !sw || sw.type !== 'switch' || !/^p\d+$/.test(port || '') || dev.poeDraw !== undefined) return;
+                if (+port.slice(1) > (sw.portCount || 0)) return;
+                dev.poeDraw = poe.draw;
+                setPortAttr(sw, port, 'poe', poe.port);
+                fed.set(sw.id, (fed.get(sw.id) || 0) + poe.draw);
+            });
+        });
+        fed.forEach((used, id) => {
+            const sw = byId.get(id);
+            if (sw.poeBudget === undefined) sw.poeBudget = POWER_BUDGETS.find((b) => used <= b * 0.6) || POWER_BUDGETS[POWER_BUDGETS.length - 1];
+        });
+    }
+    doc.columns = [...(doc.columns || []).filter((c) => c.id !== POWER_COLUMN.id), { ...POWER_COLUMN }];
+    doc.nodes.forEach((n) => {
+        if (!canDrawPoe(n.type) || n.poeDraw !== undefined) return;
+        const w = sampleWatts(n);
+        if (w == null) return;
+        n.extra = { ...(n.extra || {}), [POWER_COLUMN.id]: Math.round(w + (fed.get(n.id) || 0) / 0.9) };
+    });
+    return doc;
+}
+Object.keys(templatesData).forEach((key) => applySamplePower(templatesData[key], key));
+
 // Menu copy for the library tabs. Order here is the order shown; the key must
 // match templatesData / SNIPPETS.
 // The Networks tab. A handful of real starting points first, the kinds of

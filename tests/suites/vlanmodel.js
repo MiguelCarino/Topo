@@ -144,13 +144,14 @@ window.addEventListener('load', () => { setTimeout(() => {
     Object.keys(templatesData).forEach((k) => {
       const nodesAt = (v) => { replaceDocument({ ...cloneData(templatesData[k]), v }, { origin: 'file' }); return saved().nodes; };
       const a = nodesAt(15), b = nodesAt(DOC_VERSION);
-      // The Full Showcase records PoE since stage 2b (two budgeted switches,
-      // three powered devices) and one clean trunk since stage 2a (the
-      // Studio's uplink); no other template records a tagged VLAN or PoE.
-      const keys = k === 'showcase' ? null : /"(?:poeBudget|poeDraw|tagged|poe)"/;
+      // The Full Showcase records one clean trunk since stage 2a (the
+      // Studio's uplink); no other template records a tagged VLAN. PoE is in
+      // every sample whose cameras, phones or access points sit on a switch
+      // (js/data.js "Power in the samples").
+      const keys = k === 'showcase' ? null : /"tagged"/;
       if (show(a) !== show(b) || (keys && keys.test(show(a)))) odd.push(k);
     });
-    ok('every template saves the same stamped v15 or current, and writes no VLAN or PoE key (the Showcase only, PoE and one trunk)', !odd.length, odd.join(', '));
+    ok('every template saves the same stamped v15 or current, and writes no tagged VLAN (the Showcase only, one trunk)', !odd.length, odd.join(', '));
     replaceDocument(cloneData(templatesData.showcase), { origin: 'template' });
     ok('the Showcase\'s one trunk: the Studio uplink, tagged 20 at both ends', saved().nodes.filter((n) => /"tagged"/.test(show(n))).map((n) => n.id).sort().join(',') === 'l3,ssw');
     replaceDocument({ v: DOC_VERSION + 1, links: [], nodes: [{ id: 's', type: 'switch', name: 'S', x: 0, y: 0, portAttrs: { p1: { tagged: '10', poe: 'bt3' } }, interfaces: [] }] }, { origin: 'file' });
