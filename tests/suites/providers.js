@@ -282,7 +282,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('every provider and every reference round-trips into a blank map', sig() === want && !why.length, why.slice(0, 3).join(' | ') || sig().slice(0, 200));
 
     // ---- 8. Settings ----
-    ok('the menu is Export, Settings beside it', /Export/.test(el('exportMenuBtn').textContent) && !/File/.test(el('exportMenuBtn').textContent) && /Settings/.test(el('settingsBtn').textContent));
+    ok('the menus are File and Report, Settings beside them', /Report/.test(el('exportMenuBtn').textContent) && /File/.test(el('fileMenuBtn').textContent) && /Settings/.test(el('settingsBtn').textContent));
     el('settingsBtn').click(); await tick();
     ok('Settings opens, with the map and the reports, and no About', settingsOpen() && !!el('setProviderHover') && !!el('setEngineer') && !el('setAboutHead') && !el('settingsLegalBtn'));
     ok('what Topo is, the privacy line and the document version are in the About window', !!el('setVersion') && !el('settingsDialog').contains(el('setVersion'))
@@ -323,7 +323,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     setLocale('es'); applyLocale();
     open();
     showConfigTab('providers');
-    ok('es: the tab, the menu and Settings', el('providerTabBtn').textContent === 'Proveedores' && /Exportar/.test(el('exportMenuBtn').textContent) && /Ajustes/.test(el('settingsBtn').textContent)
+    ok('es: the tab, the menu and Settings', el('providerTabBtn').textContent === 'Proveedores' && /Informes/.test(el('exportMenuBtn').textContent) && /Archivo/.test(el('fileMenuBtn').textContent) && /Ajustes/.test(el('settingsBtn').textContent)
        && /Responsable de/.test(el('providerList').textContent), el('providerTabBtn').textContent);
     setLocale('en'); applyLocale();
     showConfigTab('config');

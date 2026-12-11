@@ -5216,6 +5216,8 @@ records.
   its panel scrolls on a short screen. Left for later: arrow keys and group
   roles in the shared menu component (carino/Branding), and dropping the
   per-item icons for headings alone.
+  The owner then named the outputs menu **Report** (2026-12-11): its
+  reports come first, and the word reads plainly in every language.
 
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A

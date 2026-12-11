@@ -3454,7 +3454,8 @@ function applyLocale(lang) {
     document.getElementById('tidyBtn').textContent = `⤢ ${t('Tidy')}`;
     // File and Export (D467; Export was File before, plan R3), with Settings beside them.
     document.getElementById('fileMenuBtn').innerHTML = `${t('File')} <span class="cs-caret">▾</span>`;
-    document.getElementById('exportMenuBtn').innerHTML = `📁 ${t('Export')} <span class="cs-caret">▾</span>`;
+    // Report since the owner's call on D467: reports, a link, pictures and data.
+    document.getElementById('exportMenuBtn').innerHTML = `📋 ${t('Report')} <span class="cs-caret">▾</span>`;
     document.getElementById('settingsBtn').textContent = `⚙ ${t('Settings')}`;
     if (typeof renderSettings === 'function') renderSettings();
     document.getElementById('copyUrlBtn').innerHTML = `🔗 ${t('Copy link')} <span class="cs-menu-note">${t('short URL')}</span>`;
