@@ -58,7 +58,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     state.settings.advanced = true; applyProfile();
 
     // ---- 1. The format ----
-    ok('the document version is 22 (v22: security zones)', DOC_VERSION === 22);
+    ok('the document version is 23 (v23: energy use)', DOC_VERSION === 23);
     const v17 = { v: 17, providers: [{ id: 'p1', name: 'ISP' }, { id: 'p2', name: 'IT' }],
       nodes: [N('a', 'router', { provider: 'p2' }), N('b', 'pc')], links: [{ id: 'l', source: 'a', target: 'b', provider: 'p1' }],
       groups: [{ id: 'g', name: 'G', kind: 'room', provider: 'p1' }] };

@@ -1981,7 +1981,18 @@ const NODE_FIELDS = [
     { key: 'icon', kind: 'raw', label: 'Own icon', read: asIcon, write: asIcon },
     // In a sheet (js/csv.js) the ways in are one cell, "; " between them:
     // "https:8443 /admin; ssh:2222 admin; rdp Admin; vnc". "none" clears them.
-    { key: 'access', kind: 'raw', label: 'Reached by', csv: 'reached_by', read: asAccess, write: asAccess, toText: accessToText, fromText: accessFromText }
+    { key: 'access', kind: 'raw', label: 'Reached by', csv: 'reached_by', read: asAccess, write: asAccess, toText: accessToText, fromText: accessFromText },
+    // v23 (docs/energy-use-plan.md), last so a device without them saves as
+    // before: its declared average watts and hours a day ("Energy use" above).
+    // Not on a cloud, a VM or a container.
+    { key: 'powerW', kind: 'raw', label: 'Average power (W)', keys: 'dec', csv: 'power_w',
+      read: (v, src) => (canHoldPower(src) ? asPowerW(v) : undefined),
+      write: (v, src) => (canHoldPower(src) ? asPowerW(v) : undefined),
+      fromText: (text) => powerWFromText(text) },
+    { key: 'powerHours', kind: 'raw', label: 'Hours a day', keys: 'dec', csv: 'power_hours_per_day',
+      read: (v, src) => (canHoldPower(src) ? asPowerHours(v) : undefined),
+      write: (v, src) => (canHoldPower(src) ? asPowerHours(v) : undefined),
+      fromText: (text) => powerHoursFromText(text) }
 ];
 
 // A cable's own facts (link.cable, plan section 4): the label on both ends of
@@ -2291,6 +2302,59 @@ function poeDrawFromText(text) {
 // Who may hold a draw: anything with a socket for a cable that can carry
 // power, so not a cloud (another site, the internet), a VM or a container.
 const canDrawPoe = (type) => type !== 'cloud' && !isVirtualType(type);
+
+// ---- Energy use (document v23, docs/energy-use-plan.md) ----
+// What a device or an area (a group) draws on average while it is on, in
+// watts, and how many hours a day it is on (absent: 24, network gear's day).
+// Declared, never measured. The network keeps its last electricity bill
+// (doc.bill), and js/energy.js works out kWh for the bill's days from these;
+// nothing worked out is stored. Not "power" alone and never "powerline": the
+// one is the Power / UPS provider, the other a cable's medium.
+//
+// Watts: 0.1 to 99 999 (a room's air conditioning, an MRI), two decimals;
+// what wattsFromText reads, so "12,5" and "450 W" as a PoE draw is read.
+// Hours: 0.1 to 24, one decimal. A cloud, a VM or a container takes neither
+// (canDrawPoe): its host's figure covers it.
+const POWER_W_MAX = 99999;
+const asPowerW = (v) => asWatts(v, 0.1, POWER_W_MAX, 2);
+const powerWFromText = (text) => wattsFromText(text, 0.1, POWER_W_MAX, 2);
+const asPowerHours = (v) => asWatts(v, 0.1, 24, 1);
+function powerHoursFromText(text) {
+    const r = /^(\d{1,2})(?:[.,](\d))?\s*(?:h|hrs?|hours?|horas?|ч|時間)?$/i.exec(String(text == null ? '' : text).trim());
+    const v = r ? asPowerHours(Number(r[1] + '.' + (r[2] || '0'))) : undefined;
+    return v === undefined ? null : v;
+}
+const canHoldPower = (node) => !!node && canDrawPoe(node.type);
+// The last electricity bill: { from, to, kwh }, both dates whole
+// (YYYY-MM-DD) with from on or before to, at most a year and a half apart,
+// and a whole number of kWh. Anything else is no bill.
+const BILL_KWH_MAX = 99999999;
+const BILL_DAYS_MAX = 550;
+function asBill(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const from = typeof v.from === 'string' ? customDate(v.from.trim()) : null;
+    const to = typeof v.to === 'string' ? customDate(v.to.trim()) : null;
+    const kwh = typeof v.kwh === 'string' && /^\s*\d+\s*$/.test(v.kwh) ? Number(v.kwh) : v.kwh;
+    if (!from || !to || !Number.isInteger(kwh) || kwh < 1 || kwh > BILL_KWH_MAX) return undefined;
+    const days = billDays({ from, to });
+    return days >= 1 && days <= BILL_DAYS_MAX ? { from, to, kwh } : undefined;
+}
+// Both dates count: the 15th to the 14th of the next month is a month.
+const billDays = (bill) => Math.round((Date.UTC(...bill.to.split('-').map((x, i) => (i === 1 ? +x - 1 : +x)))
+    - Date.UTC(...bill.from.split('-').map((x, i) => (i === 1 ? +x - 1 : +x)))) / 86400000) + 1;
+// The bill's kWh as it is printed: a whole number, with or without
+// thousands separators ("1250", "1,250", "1.250", "1 250"). A separator
+// followed by one or two digits is a decimal, which a bill does not print:
+// refused rather than read as 1.25 (customNumber's reading). -> n | null.
+function billKwhFromText(text) {
+    const v = String(text == null ? '' : text).trim().replace(/\s*kwh$/i, '');
+    if (/^\d+$/.test(v)) return asBill({ from: '2000-01-01', to: '2000-01-01', kwh: Number(v) }) ? Number(v) : null;
+    if (/^\d{1,3}(?:([,.   ])\d{3})(?:\1\d{3})*$/.test(v)) {
+        const n = Number(v.replace(/[,.   ]/g, ''));
+        return n >= 1 && n <= BILL_KWH_MAX ? n : null;
+    }
+    return null;
+}
 // How a port's PoE is said in one line (a tooltip, the rack tip, the port
 // map): the trade's name and the watts at the switch, "PoE+ 30 W", or for a
 // port that is none of the standards "PoE 25 W". '' for none. The names and
@@ -3989,7 +4053,13 @@ const GROUP_FIELDS = [
     // since v18): every device inside, at any depth, for each service it
     // names no provider of its own for.
     { key: 'providers', kind: 'raw', label: 'Providers', read: asProviderRefs, write: asProviderRefs, csv: 'provider',
-      toText: (v) => providerRefsText(v) }
+      toText: (v) => providerRefsText(v) },
+    // v23: the area's whole use, declared (docs/energy-use-plan.md, rule 5):
+    // what is listed inside is its breakdown, not added to it.
+    { key: 'powerW', kind: 'raw', label: 'Average power (W)', keys: 'dec', csv: 'power_w', read: asPowerW, write: asPowerW,
+      fromText: (text) => powerWFromText(text) },
+    { key: 'powerHours', kind: 'raw', label: 'Hours a day', keys: 'dec', csv: 'power_hours_per_day', read: asPowerHours, write: asPowerHours,
+      fromText: (text) => powerHoursFromText(text) }
 ];
 
 // Load: coerced through the table, one record per id (a repeated id is
@@ -6928,7 +6998,7 @@ function decisionLogEntry({ id, at, visits, incidentId, providerId, provider, vi
     return normalizeLogEntry({ id, at, kind: 'decision', visits, incidentId, providerId, provider, visitBy, by, result, outcome, note, file, summary });
 }
 
-const DOC_VERSION = 22;
+const DOC_VERSION = 23;
 
 // ---- What a Topo file says it is ----
 // Every .json Topo writes (a network's back-up, a binder) opens with a
@@ -7145,7 +7215,12 @@ const MIGRATIONS = [
     // v22 (docs/security-zones-plan.md): the security zones (doc.zones). A
     // v21 document has none: nothing to convert. Older builds open a v22
     // document read-only.
-    { from: 21, to: 22, run: (doc) => ({ ...doc, v: 22 }) }
+    { from: 21, to: 22, run: (doc) => ({ ...doc, v: 22 }) },
+    // v23 (docs/energy-use-plan.md): a device's and a group's declared
+    // powerW and powerHours, and the last electricity bill (doc.bill). A v22
+    // document has none: nothing to convert. Older builds open a v23 document
+    // read-only.
+    { from: 22, to: 23, run: (doc) => ({ ...doc, v: 23 }) }
 ];
 
 // The v2 interface zone flags of `src`, put back on the same node as written.

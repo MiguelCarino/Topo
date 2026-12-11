@@ -5185,6 +5185,19 @@ records.
   NAT port forwards, IPv6-only rules, OPNsense's Kea and dnsmasq DHCP and
   the VPNs' own tabs are not read.
 
+- **D466. Energy use, the owner's answers (2026-12-10).** The owner asked
+  to start the power features (docs/energy-use-plan.md) without answering its
+  six open questions, so the plan's recommendations stand, and any of them
+  can still be changed before the stage that uses it: (1) it is electrical
+  use, called Energy use, never "powerline", which stays the cable medium;
+  nothing electrical is drawn; (2) a group's figure is the area's whole use,
+  its contents the breakdown; (3) one bill per network; (4) no money; (5) the
+  bill is typed in a dialog of its own; (6) hours a day default to 24. Format
+  v23 carries a device's and a group's `powerW` (0.1 to 99 999 W: five
+  digits, as every watts field reads) and `powerHours`, and `bill`
+  `{ from, to, kwh }`, merged as one value. README's "power ... not drawn"
+  stays true: power is recorded as numbers.
+
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A
   site nobody opens keeps its last checks. Having the box work them out
@@ -5230,8 +5243,10 @@ records.
 - **Maintenance windows.** An outage expected in advance (today it can be
   marked expected only once it has happened).
 - **Energy use.** Declared watts on devices and areas set against the last
-  electricity bill, with the part nothing listed accounts for. Proposed
-  2026-12-10 in docs/energy-use-plan.md; waiting on its open questions.
+  electricity bill, with the part nothing listed accounts for
+  (docs/energy-use-plan.md, D466). Stage 1, the format (v23) and the
+  arithmetic (js/energy.js), landed 2026-12-10; the editor, the bill dialog
+  and the report are stages 2 and 3.
 
 ## Order
 

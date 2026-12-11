@@ -94,7 +94,7 @@ class MergeRefused extends Error {
 
 // The order the plan lists items in (the review's), and the order kinds are
 // matched in (a kind after every kind its records name).
-const MERGE_KINDS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'zones', 'incidents', 'annotations', 'searches', 'columns', 'accepted', 'pinned', 'report', 'expectedLife', 'tableView'];
+const MERGE_KINDS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'zones', 'incidents', 'annotations', 'searches', 'columns', 'accepted', 'pinned', 'report', 'expectedLife', 'tableView', 'bill'];
 const MERGE_LIST_KINDS = ['nodes', 'links', 'networks', 'groups', 'wifi', 'providers', 'watch', 'lists', 'zones', 'incidents', 'annotations', 'searches', 'columns'];
 const MERGE_NOTE_KINDS = ['accepted', 'pinned'];
 const MERGE_STATUSES = ['added', 'changed', 'unchanged', 'removed', 'conflict'];
@@ -1191,7 +1191,11 @@ function mergeNoteItems(ctx, kind) {
     return items;
 }
 // The report header and the expected lives: one item, field by field. The
-// table view: mine's, unless only theirs changed it (three-way).
+// table view: mine's, unless only theirs changed it (three-way). The last
+// electricity bill (v23): one value, never mixed from two bills; the one
+// only one side changed, else the later one (its last day), and two bills
+// that end the same day but differ are one conflict (mine kept unless
+// answered).
 function mergeObjectItem(ctx, kind) {
     const get = (side) => (side ? side.doc[kind] : undefined);
     const m = get(ctx.M), t = kind === 'tableView' ? mergeRemap(ctx, kind, get(ctx.T) || {}) : get(ctx.T), b = ctx.B ? get(ctx.B) : null;
@@ -1202,6 +1206,16 @@ function mergeObjectItem(ctx, kind) {
             item.fields = [{ field: 'tableView', mine: mgClone(m), theirs: mgClone(t), base: mgClone(b), take: 'theirs', conflict: false }];
             item.status = 'changed';
         }
+        return item;
+    }
+    if (kind === 'bill') {
+        if (mgSame(m, t)) return item;
+        const has = (x) => !mgEmpty(x);
+        const take = ctx.B && mgSame(t, b) ? 'mine' : ctx.B && mgSame(m, b) ? 'theirs'
+            : !has(t) ? 'mine' : !has(m) ? 'theirs' : t.to > m.to ? 'theirs' : t.to < m.to ? 'mine' : null;
+        if (take === 'mine') return item;
+        item.fields = [{ field: 'bill', mine: mgClone(m), theirs: mgClone(t), base: mgClone(b), take: take || 'mine', conflict: !take }];
+        if (!take) { item.status = 'conflict'; item.conflict = { type: 'fields' }; } else item.status = 'changed';
         return item;
     }
     const flat = (x) => (x && typeof x === 'object' ? Object.assign({}, x) : {});
@@ -1282,8 +1296,8 @@ function applyMergePlan(mine, plan, choices = {}) {
         // Outside what the provider covers (D154): left out unless applied.
         if (it.outside && choices[it.key + '@outside'] !== 'apply') return;
         if (it.status === 'conflict') conflicts++;
-        if (kind === 'tableView') {
-            if (it.fields.length && mergeTake(choices, it.key, it.fields[0]) === 'theirs') { out.tableView = mgClone(it.fields[0].theirs); changed.add(it.key); }
+        if (kind === 'tableView' || kind === 'bill') {
+            if (it.fields.length && mergeTake(choices, it.key, it.fields[0]) === 'theirs') { out[kind] = mgClone(it.fields[0].theirs); changed.add(it.key); }
             return;
         }
         if (kind === 'report' || kind === 'expectedLife') {

@@ -1,7 +1,10 @@
 # Plan: energy use (declared watts against the last bill)
 
-Proposed 2026-12-10, not started. Nothing here is decided until the owner answers
-[the open questions](#open-questions). Line numbers are as of commit d7a7a32.
+Proposed 2026-12-10. The owner asked to start without answering
+[the open questions](#open-questions), so their recommendations stand
+(docs/SCOPE.md D466). Stage 1 (the format, v23, and the arithmetic,
+js/energy.js) landed 2026-12-10; stages 2 and 3 are next. Line numbers are as
+of commit d7a7a32.
 
 The idea, in the owner's words: "a very basic powerline mapping, users can also
 declare the wh usage of a node, or whole area. Updates the wh of their last bill and
@@ -166,7 +169,7 @@ migration step only changes `v`, like `{ from: 21, to: 22, … }` (js/model.js:7
 
 | Where | Key | Meaning |
 |---|---|---|
-| `nodes[]` | `powerW` | Average draw while on, 0.1 to 100 000 W, two decimals; absent when empty. Not written on cloud, vm or container. |
+| `nodes[]` | `powerW` | Average draw while on, 0.1 to 99 999 W (five digits, as every watts field reads), two decimals; absent when empty. Not written on cloud, vm or container. |
 | `nodes[]` | `powerHours` | Hours a day it is on, 0.1 to 24; absent means 24. |
 | `groups[]` | `powerW`, `powerHours` | The area's whole use, same ranges. |
 | document | `bill` | `{ from: 'YYYY-MM-DD', to: 'YYYY-MM-DD', kwh: >0 }`, the last bill only. |

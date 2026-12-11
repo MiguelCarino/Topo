@@ -229,7 +229,7 @@ function dropSnapshot(id) {
 // -> { devices: { added, removed, changed, moved }, cables: { added, removed, changed },
 //      subnets: { added, removed, changed }, groups: { added, removed, changed },
 //      wifi: { added, removed, changed }, providers, columns, searches (each
-//      { added, removed, changed }), expectedLife: [types], tableView: bool,
+//      { added, removed, changed }), expectedLife: [types], tableView: bool, bill: bool,
 //      notes: { added, removed, changed }, accepted: { added, reopened },
 //      pinned: { added, removed }, header: [labels], other: [{ key, id }], total }
 // Every list holds { id, name, ... }; `changed` adds what changed, as field
@@ -420,12 +420,15 @@ function docChanges(baseDoc, curDoc) {
     const hWas = base.report || {}, hNow = cur.report || {};
     const header = REPORT_FIELDS.filter(({ key }) => key !== 'date' && (hWas[key] || '') !== (hNow[key] || '')).map(({ label }) => label);
 
-    const out = { devices, cables, subnets, wifi, groups, providers, watch, lists, zones, columns, searches, incidents, expectedLife, tableView, notes, accepted, pinned, header };
+    // The last electricity bill (v23): one value, said when it is not the same.
+    const bill = !sameValue(base.bill || null, cur.bill || null);
+
+    const out = { devices, cables, subnets, wifi, groups, providers, watch, lists, zones, columns, searches, incidents, expectedLife, tableView, bill, notes, accepted, pinned, header };
     out.other = unsaidParts(base, cur, out);
 
     const count = (g) => g.added.length + g.removed.length + g.changed.length;
     out.total = count(devices) + devices.moved.length + count(cables) + count(subnets) + count(wifi) + count(groups)
-        + count(providers) + count(watch) + count(lists) + count(zones) + count(columns) + count(searches) + count(incidents) + (expectedLife.length ? 1 : 0) + (tableView ? 1 : 0) + count(notes)
+        + count(providers) + count(watch) + count(lists) + count(zones) + count(columns) + count(searches) + count(incidents) + (expectedLife.length ? 1 : 0) + (tableView ? 1 : 0) + (bill ? 1 : 0) + count(notes)
         + accepted.added + accepted.reopened + pinned.added + pinned.removed + (header.length ? 1 : 0) + out.other.length;
     return out;
 }
@@ -437,7 +440,8 @@ const CHANGE_KINDS = {
     groups: { kind: 'groups', what: 'Group' }, wifi: { kind: 'wifi', what: 'Wi-Fi network' }, providers: { kind: 'providers', what: 'Provider' }, watch: { kind: 'watch', what: 'Watched address' }, lists: { kind: 'lists', what: 'Address list' }, zones: { kind: 'zones', what: 'Security zone' },
     columns: { kind: 'columns', what: 'Custom column' }, searches: { kind: 'searches', what: 'Saved search' }, incidents: { kind: 'incidents', what: 'Problem report' },
     annotations: { kind: 'notes', what: 'Text notes' }, accepted: { what: 'Accepted findings' }, pinned: { what: 'Pinned findings' },
-    expectedLife: { what: 'Expected life by type' }, tableView: { what: 'Table layout' }, report: { what: 'Report header' }
+    expectedLife: { what: 'Expected life by type' }, tableView: { what: 'Table layout' }, report: { what: 'Report header' },
+    bill: { what: 'Last electricity bill' }
 };
 // The parts docChangeCount counts that no kind said: [{ key, id }] (id only
 // for an item of a list). The report's date alone is no change (above).
@@ -448,7 +452,7 @@ function unsaidParts(base, cur, ch) {
     Object.keys(CHANGE_KINDS).forEach((key) => { const k = CHANGE_KINDS[key].kind; if (k) saidIds[key] = ids(ch[k]); });
     const saidWhole = {
         accepted: ch.accepted.added + ch.accepted.reopened > 0, pinned: ch.pinned.added + ch.pinned.removed > 0,
-        expectedLife: ch.expectedLife.length > 0, tableView: ch.tableView, report: ch.header.length > 0
+        expectedLife: ch.expectedLife.length > 0, tableView: ch.tableView, report: ch.header.length > 0, bill: !!ch.bill
     };
     const dateless = (r) => { const x = Object.assign({}, r || {}); delete x.date; return x; };
     const out = [];
@@ -537,6 +541,7 @@ function changeRows(ch) {
         rows.push({ op: t('Changed'), what: t('Expected life by type'), name: '', detail: ch.expectedLife.map((k) => t(typeName(k))).join(', ') });
     }
     if (ch.tableView) rows.push({ op: t('Changed'), what: t('Table layout'), name: '', detail: '' });
+    if (ch.bill) rows.push({ op: t('Changed'), what: t('Last electricity bill'), name: '', detail: '' });
     const n = ch.notes;
     if (n.added.length + n.removed.length + n.changed.length) {
         rows.push({ op: t('Changed'), what: t('Text notes'), name: '',

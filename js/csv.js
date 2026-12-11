@@ -308,7 +308,8 @@ function csvDevicesSheet() {
         // PoE likewise: a budget only on a switch or an AP, a draw on
         // anything but a cloud, a VM or a container (the schema's write).
         const cells = fields.map((f) => ((f.key === 'nat' && !isRoutingDevice(node.type)) || (f.key === 'portScheme' && !hasPortGrid(node))
-            || (f.key === 'poeBudget' && !hasPortGrid(node)) || (f.key === 'poeDraw' && !canDrawPoe(node.type)) ? ''
+            || (f.key === 'poeBudget' && !hasPortGrid(node)) || (f.key === 'poeDraw' && !canDrawPoe(node.type))
+            || ((f.key === 'powerW' || f.key === 'powerHours') && !canHoldPower(node)) ? ''
             : f.key === 'rackDepth' ? csvRackDepth(node) : f.key === 'portsFace' ? csvPortsFace(node) : csvValue(f, node[f.key])));
         return cells.concat([nic ? nic.id : '', nic ? nic.name || '' : '', nic ? nic.ip || '' : '', nic && !isBlank(nic.mac) ? fmtColonSafe(nic.mac) : '',
             up ? up.peer.name || up.peer.id : '', up ? up.port : '', up && up.own ? ifaceLabel(node, up.own) : ''], custom.map((c) => customText(c, customValueOf(node, c.id))));
@@ -653,6 +654,11 @@ const CSV_ALIASES = {
     // Only headings that say PoE: an inventory's "Power draw" is the mains
     // supply's, and would refuse a 450 W server or mark a PC PoE-powered.
     poeDraw: ['poe draw', 'poe draw w'],
+    // That one is the declared average power (document v23, energy use). Not
+    // a bare "power" or "port power": the first says nothing of what, the
+    // second is a port's PoE.
+    powerW: ['power draw', 'power draw w', 'average power', 'average power w', 'consumption w', 'power w', 'consumo w', 'consumo (w)', 'potencia', 'potência'],
+    powerHours: ['hours per day', 'hours on', 'hours a day', 'horas al día', 'horas por día', 'horas por dia'],
     // The Asset group (js/assets.js).
     serial: ['serial', 'serial no', 'serial number', 's n', 'sn', 'número de serie', 'numero de serie', 'número de série', 'серийный номер', 'シリアル番号'],
     assetTag: ['asset', 'asset id', 'asset tag', 'asset number', 'tag', 'inventory number', 'etiqueta', 'patrimonio', 'patrimônio', 'инвентарный номер', '資産番号'],
@@ -692,6 +698,8 @@ const CSV_ALIASES = {
     'grp:width': ['rack width'],
     'grp:depthMm': ['depth', 'rack depth', 'depth (mm)', 'depth in mm'],
     'grp:numbering': ['unit numbering', 'u numbering', 'numbered'],
+    'grp:powerW': ['power draw', 'power draw w', 'average power', 'average power w', 'consumption w', 'power w'],
+    'grp:powerHours': ['hours per day', 'hours on', 'hours a day'],
     'lk:cable.label': ['label', 'cable label', 'cable id label', 'etiqueta del cable'],
     'lk:cable.length': ['length', 'cable length', 'longitud'],
     'lk:cable.color': ['color', 'colour', 'cable color', 'cable colour'],
@@ -922,6 +930,12 @@ const CSV_PARSERS = {
     'pt:poe': (text) => fromTextResult(portPoeFromText, text),
     poeBudget: (text) => csvFromText('poeBudget', text),
     poeDraw: (text) => csvFromText('poeDraw', text),
+    // Declared watts and hours a day (v23): "450", "12,5 W", "8 h"; "none"
+    // clears, as a blank cell never does.
+    powerW: (text) => (CSV_SSID_NONE.test(text) ? { value: null } : csvFromText('powerW', text)),
+    powerHours: (text) => (CSV_SSID_NONE.test(text) ? { value: null } : csvFromText('powerHours', text)),
+    'grp:powerW': (text) => (CSV_SSID_NONE.test(text) ? { value: null } : fromTextResult(powerWFromText, text)),
+    'grp:powerHours': (text) => (CSV_SSID_NONE.test(text) ? { value: null } : fromTextResult(powerHoursFromText, text)),
     // planned / active / retired, by key or by its name in the page's
     // language; a word that is none of them is refused, not blanked.
     status: (text) => { const r = tvStatusParse(text); return r.value === undefined ? { error: true } : r; },
@@ -1963,6 +1977,8 @@ function csvPlanDeviceRow(r, anchor, ctx) {
         // PoE as the schema writes it (document v16): said, not stored.
         if (key === 'poeBudget' && !hasPortGrid({ type })) { out.notes.push(t('Only a switch or an access point has a PoE budget.')); continue; }
         if (key === 'poeDraw' && !canDrawPoe(type)) { out.notes.push(t('A cloud, a VM or a container draws no PoE.')); continue; }
+        // Declared power likewise (v23): its host's figure covers it.
+        if ((key === 'powerW' || key === 'powerHours') && !canHoldPower({ type })) { if (value !== null) out.notes.push(t('A cloud, a VM or a container has no power figure of its own.')); continue; }
         // The face the device's type already has is not stored (asPortsFace):
         // a sheet this page wrote says every rack device's face, and reading
         // it back must not list each one as a change.
@@ -2940,7 +2956,8 @@ function csvPlanGroups(rows, plan) {
             if (parent && (parent === id || loops(id, parent))) { conflict(t('{name} cannot be inside itself.', { name: v.name || id })); return; }
             const kind = v.kind || guessGroupKind(v.name);
             if (kind !== 'rack' && ['uHeight', 'width', 'depthMm', 'numbering'].some((k) => v[k] !== undefined)) out.notes.push(t('Only a rack has a height.'));
-            const rec = makeGroup({ id, name: v.name, kind, parent: parent || null, uHeight: v.uHeight, width: v.width, depthMm: v.depthMm, numbering: v.numbering, providers: v.providers });
+            const rec = makeGroup({ id, name: v.name, kind, parent: parent || null, uHeight: v.uHeight, width: v.width, depthMm: v.depthMm, numbering: v.numbering, providers: v.providers,
+                powerW: v.powerW === null ? undefined : v.powerW, powerHours: v.powerHours === null ? undefined : v.powerHours });
             work.set(id, { id, name: rec.name, kind: rec.kind, parent: rec.parent });
             claimed.add(id);
             plan.ops.push({ grp: { create: rec } });
@@ -2949,6 +2966,7 @@ function csvPlanGroups(rows, plan) {
             if (rec.parent) out.changes.push({ field: label('parent'), before: '', after: workPath(rec.parent) });
             if (isRackGroup(rec)) out.changes.push({ field: label('uHeight'), before: '', after: String(rec.uHeight) });
             if (rec.providers) out.changes.push({ field: label('providers'), before: '', after: show('providers', rec.providers) });
+            ['powerW', 'powerHours'].forEach((k) => { if (rec[k] !== undefined) out.changes.push({ field: label(k), before: '', after: show(k, rec[k]) }); });
             Object.assign(out, { status: 'add', grpId: id, name: workPath(id) });
             results.push(out);
             return;
@@ -2976,6 +2994,8 @@ function csvPlanGroups(rows, plan) {
         if (v.numbering !== undefined && kind === 'rack' && v.numbering !== (rackTopDown(liveG) ? 'top' : 'bottom')) set.numbering = v.numbering;
         // Who is responsible for what is in it: a blank cell changes nothing.
         if (v.providers !== undefined && !csvSame('grp:providers', liveG.providers, v.providers)) set.providers = v.providers;
+        // Its declared power (v23): a blank cell changes nothing, "none" clears.
+        ['powerW', 'powerHours'].forEach((k) => { if (v[k] !== undefined && (v[k] === null ? liveG[k] !== undefined : v[k] !== liveG[k])) set[k] = v[k]; });
         // A rack made shorter: the devices in the units it loses lose their
         // places (applyRackHeight, when it is written), and the review says
         // how many, as the rail and the table ask first.

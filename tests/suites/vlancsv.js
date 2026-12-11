@@ -110,13 +110,16 @@ window.addEventListener('load', () => { setTimeout(() => {
     const mapped = (text) => csvAutoMap(sheetOf(text));
     ok('an inventory\'s bare PoE column is no port fact: still a sheet of devices', csvSheetKind(mapped('name,ip,PoE\nCAM-9,10.0.10.40,yes')) === 'devices' && mapped('name,ip,PoE\nX,10.0.10.40,yes')[2] === '', show(mapped('name,ip,PoE\nX,10.0.10.40,yes')));
     ok('poe_draw and "PoE draw" are a device\'s draw', mapped('name,poe_draw\nX,5')[1] === 'poeDraw' && mapped('name,PoE draw\nX,5')[1] === 'poeDraw' && mapped('name,PoE budget (W)\nX,5')[1] === 'poeBudget');
-    ok('an inventory\'s "Power draw" or "PoE watts" is left unmapped', mapped('name,type,Power draw\nsrv1,server,450')[2] === '' && mapped('name,PoE watts\nX,5')[1] === '',
+    // Since v23 an inventory's "Power draw" is what it always meant, the mains
+    // draw: a device's declared average power, never its PoE draw.
+    ok('an inventory\'s "Power draw" is the declared power, "PoE watts" left unmapped', mapped('name,type,Power draw\nsrv1,server,450')[2] === 'powerW' && mapped('name,PoE watts\nX,5')[1] === '',
        show([mapped('name,type,Power draw\nsrv1,server,450'), mapped('name,PoE watts\nX,5')]));
     open(lab());
     p = planOf('name,type,Power draw\nSRV-1,server,450\nNUC-1,pc,65');
     ok('so a 450 W server imports and a 65 W PC is not made PoE-powered', statuses(p) === 'add,add', statuses(p) + ' ' + p.rows.map((r) => r.why).join('|'));
     applyCsvPlan(p);
-    ok('with no draw stored', !state.nodes.some((n) => 'poeDraw' in n && /^(SRV|NUC)-1$/.test(n.name)));
+    ok('with no draw stored, and their watts as declared power', !state.nodes.some((n) => 'poeDraw' in n && /^(SRV|NUC)-1$/.test(n.name))
+       && state.nodes.find((n) => n.name === 'SRV-1').powerW === 450 && state.nodes.find((n) => n.name === 'NUC-1').powerW === 65);
     ok('"PoE class", "Port PoE" and "Port tagged" are a port\'s', mapped('device,port,PoE class\nSW-1,1,af')[2] === 'pt:poe' && mapped('device,port,Port PoE\nSW-1,1,af')[2] === 'pt:poe'
        && mapped('device,port,Port tagged\nSW-1,1,10')[2] === 'pt:tagged');
     ok('a bare VLAN heading is still unmapped', mapped('name,ip,VLAN\nX,10.0.10.9,10')[2] === '', show(mapped('name,ip,VLAN\nX,10.0.10.9,10')));

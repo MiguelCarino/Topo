@@ -53,6 +53,8 @@ const TOPO_FIELDS = [
     ['topo_life', 'Expected life (years)', 'integer', NODE_TYPES],
     ['topo_poe_budget', 'PoE budget (W)', 'decimal', NODE_TYPES],
     ['topo_poe_draw', 'PoE draw (W)', 'decimal', NODE_TYPES],
+    ['topo_power_w', 'Average power (W)', 'decimal', NODE_TYPES],
+    ['topo_power_hours', 'Hours a day', 'decimal', NODE_TYPES],
     ['topo_providers', 'Providers', 'text', NODE_TYPES.concat(['dcim.cable', 'dcim.location', 'dcim.rack'])],
     ['topo_port', 'Topo port', 'integer', ['dcim.interface']],
     ['topo_generated', 'Made by the Topo export for', 'text', ['dcim.interface']],
@@ -287,9 +289,9 @@ function buildFrom(doc, o) {
     // The device's own columns, devices and VMs alike.
     const colCells = (n) => columns.map((c) => { const v = (n.extra || {})[c.id]; return v === undefined ? '' : typeof v === 'boolean' ? String(v) : String(v); });
     const nodeCf = (n) => [n.id, num(n.x), num(n.y), n.gw || '', n.dns || '', bool(n.nat), n.ports || '', n.location || '', n.inService || '', n.serviced || '',
-        num(n.serviceEvery), num(n.lifeYears), num(n.poeBudget), num(n.poeDraw), (n.providers || []).join(' ')];
+        num(n.serviceEvery), num(n.lifeYears), num(n.poeBudget), num(n.poeDraw), num(n.powerW), num(n.powerHours), (n.providers || []).join(' ')];
     const nodeCfHeads = ['cf_topo_id', 'cf_topo_x', 'cf_topo_y', 'cf_topo_gw', 'cf_topo_dns', 'cf_topo_nat', 'cf_topo_allowed_ports', 'cf_topo_location', 'cf_topo_in_service',
-        'cf_topo_serviced', 'cf_topo_service_every', 'cf_topo_life', 'cf_topo_poe_budget', 'cf_topo_poe_draw', 'cf_topo_providers'].concat(columns.map((c) => `cf_topo_c_${c.id}`), ['cf_topo_more']);
+        'cf_topo_serviced', 'cf_topo_service_every', 'cf_topo_life', 'cf_topo_poe_budget', 'cf_topo_poe_draw', 'cf_topo_power_w', 'cf_topo_power_hours', 'cf_topo_providers'].concat(columns.map((c) => `cf_topo_c_${c.id}`), ['cf_topo_more']);
     const nodeMore = (n) => {
         const m = { t: without(n, ['id', 'interfaces']), order: (n.interfaces || []).map((i) => i.id) };
         if (nodeName.get(n.id) !== n.name) m.nb = nodeName.get(n.id);
@@ -443,7 +445,8 @@ function netboxReadme(names, o, nc) {
         'numbers, asset tags, comments, platforms, makes, models, MAC addresses and cable labels are read back.',
         '',
         'Not carried: notes and drawings on the map, the report header, saved searches, the table layout,',
-        'accepted findings and pins, problem reports, the network log and its history, expected lives.',
+        'accepted findings and pins, problem reports, the network log and its history, expected lives,',
+        'the last electricity bill.',
         `(This network has ${nc.annotations} map notes, ${nc.searches} saved searches, ${nc.incidents} problem reports and ${nc.log} log entries.)`
     ]);
     if (nc.links.length) {
