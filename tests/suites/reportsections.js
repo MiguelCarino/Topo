@@ -59,7 +59,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     findings: ['Findings', 'To check on the next visit', 'Known / accepted'], providers: ['Providers'], diagram: ['Topology'],
     devices: ['Device inventory'], inventory: ['Inventory'], racks: ['Racks'], ports: ['Switch ports'], cables: ['Connections'],
     wifi: ['Wi-Fi'], addressing: ['Addressing'], zones: ['Security zones'], vlans: ['VLANs'], searches: ['Saved searches'],
-    changes: ['Changes since the last back-up', 'Changes since the last report']
+    changes: ['Changes since the last back-up', 'Changes since the last report'], energy: ['Energy use']
   };
   const H3 = { capAddresses: 'Addresses', capPorts: 'Ports', capPoe: 'PoE' };
   const closet = () => {
@@ -95,7 +95,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // ---- 1. reportParts().sections ----
     const def = reportParts().sections;
     ok('every section key is in the map', show(Object.keys(def)) === show(KEYS), show(def));
-    ok('every one on by default but the Ports table, the Problems and visits, the Network log and the Address history', KEYS.every((k) => def[k] === !(k === 'capPorts' || k === 'history' || k === 'log' || k === 'incidents')), show(def));
+    ok('every one on by default but the Ports table, Energy use, the Problems and visits, the Network log and the Address history', KEYS.every((k) => def[k] === !(k === 'capPorts' || k === 'energy' || k === 'history' || k === 'log' || k === 'incidents')), show(def));
     ok('history is no longer reserved: it has a tick (stage 5)', REPORT_SECTIONS.find((s) => s.key === 'history').on === false
        && REPORT_SECTIONS.filter((s) => s.reserved).length === 0);
     const given = reportParts({ sections: { devices: false, capPorts: true, bogus: false, racks: 'no', history: true } }).sections;
@@ -111,16 +111,20 @@ window.addEventListener('load', () => { setTimeout(async () => {
       [null, img].forEach((image) => {
         const on = reportHtml(m, image, { summary: true, technical: true, sections: allOn });
         const dflt = reportHtml(m, image, { summary: true, technical: true });
+        // Energy use is off by default too (v23): the default is every section
+        // but it and the Ports table.
+        const onNoEnergy = reportHtml(m, image, { summary: true, technical: true, sections: Object.assign({}, allOn, { energy: false }) });
         const ports = capacityPorts(m.capacity.ports || []);
-        let want = on;
+        let want = onNoEnergy;
         if (ports) {
           const whole = `\n    <h2>Capacity</h2>\n    ${ports}\n`;
-          want = on.includes(whole) ? on.replace(whole, '') : on.replace(ports, '');
+          want = onNoEnergy.includes(whole) ? onNoEnergy.replace(whole, '') : onNoEnergy.replace(ports, '');
         }
         if (dflt !== want) differs.push(`${name}${image ? ' +image' : ''}`);
         const sum = summarySheet(m, { image });
         const none = reportHtml(m, image, { summary: true, technical: true, sections: allOff });
-        if (!on.includes(sum) || !none.includes(sum) || !dflt.includes(sum)) summaryDiffers.push(name);
+        // Energy use's tick adds its one line to the summary (energySummaryLine), so it is compared without it.
+        if (!onNoEnergy.includes(sum) || !none.includes(sum) || !dflt.includes(sum)) summaryDiffers.push(name);
       });
     });
     ok(`the default is every section but the Ports table, byte for byte (${candidates.length} documents, with and without a diagram)`, !differs.length, show(differs));

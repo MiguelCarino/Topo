@@ -133,6 +133,54 @@ window.addEventListener('load', () => { setTimeout(async () => {
     open(cloneData(templatesData.imaging));
     const e = energyTotals();
     ok('the Imaging Centre: its declared total under its bill, the rest not itemised', !e.overBill && e.notItemised > 0 && e.share > 0.3 && e.share < 1, `${e.kwh} of ${e.bill && e.bill.kwh}`);
+
+    // ---- 7. The bill's dialog (stage 3) ----
+    open(Object.assign(lab(), { bill: undefined }));
+    el('billBtn').click();
+    ok('Export, Electricity bill… opens the dialog, empty, nothing to remove', !el('billDialog').hidden && el('billKwh').value === '' && el('billRemoveBtn').classList.contains('hidden'));
+    el('billFrom').value = '2026-09-15'; el('billTo').value = '2026-11-13'; el('billKwh').value = '1,25';
+    el('billSaveBtn').click();
+    ok('"1,25" kWh is refused, saying how to write it', state.bill === null && el('billKwh').classList.contains('bad') && /whole kWh/.test(el('billMsg').textContent), el('billMsg').textContent);
+    el('billKwh').value = '412';
+    before = steps();
+    el('billSaveBtn').click();
+    ok('saved: the bill, one undo step', show(state.bill) === show({ from: '2026-09-15', to: '2026-11-13', kwh: 412 }) && steps() === before + 1, show(state.bill));
+    const lines = [...el('billSummary').querySelectorAll('p')].map((x) => x.textContent);
+    ok('the summary: the days, what is declared and what is not itemised', /60 days, 412 kWh/.test(lines[0]) && /^Declared: .* kWh, \d+ % of the bill\.$/.test(lines[1]) && /^Not itemised:/.test(lines[2]), show(lines));
+    ok('…and the device with no figure', lines.some((x) => x === 'One device that counts has no figure.'), show(lines));
+    el('billFrom').value = '2026-11-13'; el('billTo').value = '2026-09-15';
+    el('billSaveBtn').click();
+    ok('a bill backwards is refused', state.bill.from === '2026-09-15' && /on or before the last/.test(el('billMsg').textContent));
+    el('billRemoveBtn').click();
+    ok('Remove takes it away', state.bill === null && !('bill' in JSON.parse(JSON.stringify(serializeDoc()))));
+    el('billDialog').querySelector('[data-close]').click();
+
+    // ---- 8. The report (stage 3) ----
+    open();
+    const m = reportModel();
+    const on = reportHtml(m, null, { technical: true, sections: { energy: true } });
+    const off = reportHtml(m, null, { technical: true });
+    ok('the Energy use section is off unless ticked', !/<h2>Energy use<\/h2>/.test(off) && /<h2>Energy use<\/h2>/.test(on));
+    ok('it gives the bill, what is declared, what is not itemised', /60 days, 412 kWh/.test(on) && /Not itemised/.test(on) && /Declared, not measured/.test(on));
+    ok('the areas and the devices that declare the most', /Server room/.test(on) && /Devices that declare the most/.test(on) && /PC/.test(on));
+    ok('PoE-powered devices are said to be counted in their box', /One device powered over PoE is counted in the box that feeds it/.test(on));
+    const sum = reportHtml(m, null, { summary: true, technical: false, sections: { energy: true } });
+    ok('the client summary says how much of the bill the equipment accounts for', /accounts for about \d+ of the 412 kWh on the last bill/.test(sum));
+    ok('…only when ticked', !/on the last bill/.test(reportHtml(m, null, { summary: true, technical: false })));
+    ok('a network with nothing declared and no bill prints no section', reportModel && (() => { open({ v: DOC_VERSION, nodes: [N('a', 'pc')], links: [] }); return !/<h2>Energy use<\/h2>/.test(reportHtml(reportModel(), null, { technical: true, sections: { energy: true } })); })());
+
+    // ---- 9. The two notes ----
+    const notes = (k) => topologyFindings().filter((f) => f.key === k);
+    open(Object.assign(lab(), { bill: { from: '2026-09-15', to: '2026-11-13', kwh: 100 } }));
+    const ob = notes('energy-over-bill');
+    ok('declared over the bill: an info note, never counted', ob.length === 1 && ob[0].level === 'info' && !isCountedFinding(ob[0]) && /more than the bill's 100 kWh/.test(ob[0].detail), show(ob));
+    open(lab());
+    ok('under the bill: none', !notes('energy-over-bill').length);
+    const over = lab(); over.groups[0].powerW = 50;
+    open(over);
+    const ao = notes('energy-area-over');
+    ok('an area whose contents add up to more than its figure: an info note naming it', ao.length === 1 && ao[0].subject === 'Server room' && ao[0].level === 'info', show(ao));
+    ok('the check name', findingCheckName('energy-area-over') === 'Energy use');
   } catch (err) {
     ok('the suite ran to the end', false, err && (err.stack || err.message));
   } finally {

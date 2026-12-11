@@ -3,9 +3,9 @@
 Proposed 2026-12-10. The owner asked to start without answering
 [the open questions](#open-questions), so their recommendations stand
 (docs/SCOPE.md D466). Stage 1 (the format, v23, and the arithmetic,
-js/energy.js) and stage 2 (the editor) landed 2026-12-10; stage 3 (the bill
-and the report) is next. The samples moved from stage 0's Watts column to
-powerW in stage 2. Line numbers are as
+js/energy.js), stage 2 (the editor) and stage 3 (the bill's dialog, the
+report section and the two notes) landed 2026-12-10/11; stage 4 (docs) went
+with each. The samples moved from stage 0's Watts column to powerW in stage 2. Line numbers are as
 of commit d7a7a32.
 
 The idea, in the owner's words: "a very basic powerline mapping, users can also

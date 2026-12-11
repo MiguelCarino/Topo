@@ -696,6 +696,9 @@ select.select option, select.input option, select.select optgroup { background: 
 .net-line { font-size: var(--fs-micro); color: var(--text-sec); line-height: 1.4; overflow-wrap: anywhere; }
 .net-members { font-family: inherit; }
 .net-muted { color: var(--text-muted); font-weight: 400; }
+/* The last electricity bill's dialog (js/assets.js). */
+.bill-msg { min-height: 1.2em; margin: 8px 0 0; font-size: var(--fs-micro); color: var(--text-sec); }
+.bill-summary p { margin: 6px 0 0; }
 /* Energy use (js/groups.js groupEnergyLineHtml): an area whose listed contents add up to more than its own figure. */
 .grp-energy-over { color: var(--warn); }
 .net-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }

@@ -177,6 +177,8 @@
                     <button id="listsBtn" data-adv class="cs-menu-item" role="menuitem">🛡 Address lists…</button>
                     <!-- A zone firewall's zones and the rules between them (js/zones.js). -->
                     <button id="zonesBtn" data-adv class="cs-menu-item" role="menuitem">🧱 Security zones…</button>
+                    <!-- The last electricity bill, set against the declared watts (js/assets.js, energy use v23). -->
+                    <button id="billBtn" data-adv class="cs-menu-item" role="menuitem">⚡ Electricity bill…</button>
                     <!-- The open network's log of merges (js/mergeapply.js): shown once it has one. -->
                     <button id="networkLogBtn" data-adv class="cs-menu-item hidden" role="menuitem">≡ Network log…</button>
                     <!-- Devices, interfaces, cables and findings as CSV / TSV, and a
@@ -2909,6 +2911,41 @@
                     <div class="modal-foot">
                         <button type="button" class="btn" data-close data-i18n>Cancel</button>
                         <button type="button" id="mergeSummaryDone" class="btn btn-primary" data-i18n>Done</button>
+                    </div>
+                </div>
+            </div>
+            <!-- Energy use (document v23, js/assets.js "The last electricity bill"):
+                 the days the last bill covers and its kWh, and what the declared
+                 watts come to against it. No money is asked. -->
+            <div id="billDialog" class="modal-scrim" hidden>
+                <div class="modal topo-paste topo-bill" role="dialog" aria-modal="true" aria-labelledby="billTitle">
+                    <div class="modal-head">
+                        <h2 id="billTitle" class="modal-title" data-i18n>Last electricity bill</h2>
+                        <button type="button" class="modal-x" data-close data-i18n-aria-label aria-label="Close">✕</button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="ask-msg paste-blurb" data-i18n>The days your last bill covers and the kWh it charges, as printed on it. Topo sets them against the watts declared on devices and areas, and says how much of the bill nothing listed accounts for. Saved with the network. The amount to pay is not asked.</p>
+                        <div class="prop-grid">
+                            <div>
+                                <label class="prop-lbl" for="billFrom" data-i18n>First day</label>
+                                <input type="date" id="billFrom" class="input mono" />
+                            </div>
+                            <div>
+                                <label class="prop-lbl" for="billTo" data-i18n>Last day</label>
+                                <input type="date" id="billTo" class="input mono" />
+                            </div>
+                            <div class="span2">
+                                <label class="prop-lbl" for="billKwh" data-i18n>kWh on the bill</label>
+                                <input type="text" id="billKwh" data-keys="int" class="input mono" autocomplete="off" placeholder="1250" />
+                            </div>
+                        </div>
+                        <p id="billMsg" class="bill-msg" role="status"></p>
+                        <div id="billSummary" class="bill-summary"></div>
+                    </div>
+                    <div class="modal-foot">
+                        <button type="button" id="billRemoveBtn" class="btn" data-i18n>Remove the bill</button>
+                        <button type="button" class="btn" data-close data-i18n>Close</button>
+                        <button type="button" id="billSaveBtn" class="btn btn-primary" data-i18n>Save</button>
                     </div>
                 </div>
             </div>

@@ -1245,6 +1245,9 @@ function reportModelNow(searchIds) {
             blocked: (l.blocked || []).map((id) => listLabel(listById(id))).filter(Boolean), allowed: (l.allowed || []).map((id) => listLabel(listById(id))).filter(Boolean) })),
         // The security zones, per zone firewall (reportZones, v22).
         zones: reportZones(),
+        // Energy use (v23, js/energy.js): what the declared watts come to over
+        // the last bill, or null when nothing declares any and there is no bill.
+        energy: (() => { const e = energyTotals(); return e.any || e.bill ? e : null; })(),
         portMaps: reportPortMaps(),
         // One row per VLAN, printed only once a trunk is recorded (reportVlans).
         vlans: reportVlans(),
@@ -2206,6 +2209,65 @@ function capacitySection(cap, sec = reportSections()) {
         + (sec.capPorts ? capacityPorts(cap.ports || [], sec.ports) : '')
         + (sec.capPoe ? capacityPoe(cap.poe || []) : '');
 }
+// ---- Energy use (document v23, js/energy.js) ----
+// The section: the bill and what the declared figures come to against it,
+// the part nothing listed accounts for, the areas (within their kind, which
+// is how they compare) and the ten devices with the most kWh. Declared, not
+// measured, and said so. Without a bill, kWh a day.
+const ENERGY_REPORT_DEVICES = 10;
+const ENERGY_KIND_ORDER = ['building', 'floor', 'room', 'rack', 'custom'];
+function energySection(e) {
+    const num = (x) => escapeHtml(wattsText(Math.round(x * 10) / 10));
+    const pct = (x) => `${Math.round(x * 100)} %`;
+    const amount = (r) => (e.bill ? r.kwh : r.daily);
+    const unit = e.bill ? t('kWh on the bill\'s days') : t('kWh a day');
+    const muted = (text) => `<span class="muted">${escapeHtml(text)}</span>`;
+    const lead = `<p class="muted">${escapeHtml(t('Declared, not measured: the average watts and hours a day written on devices and areas. An area\'s own figure is its whole use, and what is listed inside it is part of it. A device powered over PoE is counted in the box that feeds it.'))}</p>`;
+    const rows = [];
+    if (e.bill) rows.push([t('The bill'), t('{from} to {to}: {days} days, {kwh} kWh.', { from: e.bill.from, to: e.bill.to, days: e.bill.days, kwh: e.bill.kwh })]);
+    if (e.daily !== null) rows.push([t('Declared'), e.bill ? `${wattsText(Math.round(e.kwh * 10) / 10)} kWh · ${pct(e.share)}` : `${wattsText(Math.round(e.daily * 10) / 10)} ${t('kWh a day')}`]);
+    if (e.bill && e.notItemised !== null) rows.push([t('Not itemised'), `${wattsText(Math.round(e.notItemised * 10) / 10)} kWh · ${pct(1 - (e.share || 0))}`]);
+    const sum = rows.length ? `<table class="energy-sum"><tbody>${rows.map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join('')}</tbody></table>` : '';
+    const notes = [];
+    if (e.overBill) notes.push(t('What is declared adds up to {kwh} kWh, more than the bill\'s {bill} kWh: check the hours a day or the watts.', { kwh: wattsText(Math.round(e.kwh * 10) / 10), bill: e.bill.kwh }));
+    if (e.bill && e.notItemised !== null) notes.push(t('Not itemised is what nothing listed here accounts for: lights, air conditioning, appliances, and devices with no figure.'));
+    if (e.unfigured.length) notes.push(t(e.unfigured.length === 1 ? 'One device that counts has no figure.' : '{n} devices that count have no figure.', { n: e.unfigured.length }));
+    if (e.leftOut.planned + e.leftOut.retired) notes.push(t('Planned and retired devices are not counted ({n}).', { n: e.leftOut.planned + e.leftOut.retired }));
+    if (e.poe.length) notes.push(t(e.poe.length === 1 ? 'One device powered over PoE is counted in the box that feeds it.' : '{n} devices powered over PoE are counted in the boxes that feed them.', { n: e.poe.length }));
+    const noteHtml = notes.map((x) => `<p class="muted">${escapeHtml(x)}</p>`).join('');
+    const kinds = ENERGY_KIND_ORDER.filter((k) => e.areas.some((a) => a.kind === k && a.daily !== null));
+    const areaRows = kinds.map((k) => e.areas.filter((a) => a.kind === k && a.daily !== null).map((a) => `<tr>
+        <td><b>${escapeHtml(a.name || t(groupKindName(a.kind)))}</b> <span class="muted">${escapeHtml(groupKindName(a.kind))}</span></td>
+        <td class="mono">${num(amount(a))}</td>
+        <td>${e.bill ? escapeHtml(pct(a.kwh / e.bill.kwh)) : muted('—')}</td>
+        <td>${a.declared ? (a.breakdown !== null ? `${num(e.bill ? a.breakdownKwh : a.breakdown)} ${escapeHtml(t('listed inside'))}${a.over ? ` <span class="sev warn">${escapeHtml(t('more than its figure'))}</span>` : ''}` : muted(t('its own figure')))
+            : escapeHtml(t('from {n} of {m} devices', { n: a.covered, m: a.counted }))}</td>
+    </tr>`).join('')).join('');
+    const areas = areaRows ? `<h3>${escapeHtml(t('Areas'))}</h3>
+    <table class="energy">
+        <thead><tr><th>${escapeHtml(t('Area'))}</th><th>${escapeHtml(unit)}</th><th>${escapeHtml(t('Share of the bill'))}</th><th>${escapeHtml(t('Made of'))}</th></tr></thead>
+        <tbody>${areaRows}</tbody></table>` : '';
+    const top = e.devices.slice(0, ENERGY_REPORT_DEVICES);
+    const devs = top.length ? `<h3>${escapeHtml(t('Devices that declare the most'))}</h3>
+    <table class="energy">
+        <thead><tr><th>${escapeHtml(t('Device'))}</th><th>W</th><th>${escapeHtml(t('Hours a day'))}</th><th>${escapeHtml(unit)}</th><th>${escapeHtml(t('Share of the bill'))}</th></tr></thead>
+        <tbody>${top.map((d) => `<tr><td><b>${escapeHtml(d.name || d.id)}</b></td><td class="mono">${escapeHtml(wattsText(d.watts))}</td><td class="mono">${escapeHtml(wattsText(d.hours))}</td>
+            <td class="mono">${num(amount(d))}</td><td>${e.bill ? escapeHtml(pct(d.kwh / e.bill.kwh)) : muted('—')}</td></tr>`).join('')}</tbody></table>
+    ${e.devices.length > top.length ? `<p class="muted">${escapeHtml(t('…and {n} more.', { n: e.devices.length - top.length }))}</p>` : ''}` : '';
+    return lead + sum + noteHtml + areas + devs;
+}
+// The client summary's one line, when the section is ticked and there is a
+// bill: how much of it the listed equipment accounts for.
+function energySummaryLine(e) {
+    if (!e || !e.bill || e.kwh === null) return '';
+    const text = e.overBill
+        ? t('The equipment listed here declares more than the last bill: its figures need checking.')
+        : t('The equipment listed here accounts for about {kwh} of the {bill} kWh on the last bill ({share}). The rest is what is not listed: lights, air conditioning and the like.',
+            { kwh: wattsText(Math.round(e.kwh)), bill: e.bill.kwh, share: `${Math.round(e.share * 100)} %` });
+    return `<h2>${escapeHtml(t('Electricity'))}</h2>
+    <p>${escapeHtml(text)}</p>`;
+}
+
 // The PoE table: each switch or AP with a budget, the draw of the devices
 // on its PoE ports and what is left; a figure under nothing is marked.
 function capacityPoe(rows) {
@@ -2491,6 +2553,9 @@ const PLAIN_FINDINGS = {
     'poe-class': ['A device that takes its power from the network cable needs more than its port gives', 'It may not switch on, or may restart when it works hardest.'],
     'poe-budget': ['A switch is asked for more power than it can give', 'Some devices will switch off or restart.'],
     'poe-near': ['A switch is almost out of power for the devices it feeds', 'The next device powered by its cable may not switch on: plan a bigger switch or another one.'],
+    // Energy use (v23): notes for the editor, never printed (info).
+    'energy-over-bill': ['The power declared adds up to more than the electricity bill', 'Some of the figures, or their hours a day, are too high.'],
+    'energy-area-over': ['What is listed in an area adds up to more than its own figure', 'The area\'s figure, or those inside it, are too high or too low.'],
     interfaces: ['A device has no valid address recorded', 'It cannot be reached the way it is documented.'],
     multihoming: ['A device is connected twice to the same network', 'Its connection can become unstable.'],
     bond: ['Network ports joined together on a device are set up wrongly', 'The backup or extra speed they should give does not work.'],
@@ -2678,7 +2743,8 @@ function summarySheet(model, opts = {}) {
     <h2>${escapeHtml(t('What you have'))}</h2>
     <div class="stats">${kindStats || `<div class="stat"><b>0</b><span>${escapeHtml(t('Devices'))}</span></div>`}</div>
     ${list}${room}${map ? `
-    <p class="muted">${escapeHtml(t('The map of the network is on the next page.'))}</p>` : ''}
+    <p class="muted">${escapeHtml(t('The map of the network is on the next page.'))}</p>` : ''}${opts.energyLine && energySummaryLine(model.energy) ? `
+    ${energySummaryLine(model.energy)}` : ''}
     ${changes}
     ${who}
     <footer>
@@ -2801,6 +2867,9 @@ ${sec.vlans && (model.vlans || []).length ? `
 ${capacity ? `
     <h2>${escapeHtml(t('Capacity'))}</h2>
     ${capacity}
+` : ''}${sec.energy && model.energy ? `
+    <h2>${escapeHtml(t('Energy use'))}</h2>
+    ${energySection(model.energy)}
 ` : ''}${sec.searches && (model.searches || []).length ? `
     <h2>${escapeHtml(t('Saved searches'))}</h2>
     ${searchesSection(model.searches)}
@@ -2855,6 +2924,9 @@ const REPORT_SECTIONS = [
     { key: 'capAddresses', label: 'Capacity: addresses', on: true },
     { key: 'capPorts', label: 'Capacity: ports table', on: false },
     { key: 'capPoe', label: 'Capacity: PoE budgets', on: true },
+    // Energy use (v23; docs/energy-use-plan.md): declared figures against the
+    // last bill, off unless ticked; printed only when there is something.
+    { key: 'energy', label: 'Energy use', on: false },
     { key: 'searches', label: 'Saved searches', on: true },
     { key: 'changes', label: 'Changes since the last back-up or report', on: true },
     // The network log (docs/SCOPE.md step 2; js/mergeapply.js logReportSection):
@@ -2907,7 +2979,7 @@ const reportTitleWord = (p) => t(p.technical ? 'Network documentation report' : 
 function reportHtml(model, image, parts) {
     const p = reportParts(parts);
     const title = model.meta.site ? `${model.meta.site} — ${reportTitleWord(p)}` : reportTitleWord(p);
-    return reportDocument(title, (p.summary ? summarySheet(model, { image }) : '')
+    return reportDocument(title, (p.summary ? summarySheet(model, { image, energyLine: p.sections.energy }) : '')
         + (p.technical ? reportSheet(model, image, { sections: p.sections, largeMap: p.largeMap, largeCols: p.largeCols, largeRows: p.largeRows, largeSkip: p.largeSkip, diagramDefined: p.summary && !!image }) : ''));
 }
 
