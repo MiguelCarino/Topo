@@ -741,6 +741,7 @@ function billFromFields() {
     if (!bill) return { why: t('The first day comes on or before the last, at most 550 days before it.') };
     return { bill };
 }
+const refreshBillDialog = () => { if (!billEl('billDialog').hidden) renderBillDialog(); };
 function openBillDialog() {
     const scrim = billEl('billDialog');
     if (window.CarinoUI) CarinoUI.modal.open(scrim, {});

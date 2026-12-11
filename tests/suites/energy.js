@@ -105,6 +105,10 @@ window.addEventListener('load', () => { setTimeout(async () => {
     const noPort = EX(); delete noPort.nodes[1].portAttrs;
     open(noPort);
     ok('a draw on a port that gives no PoE is no PoE power: the camera counts, with no figure', energyTotals().poe.length === 0 && energyTotals().unfigured.includes('cam'));
+    const gone = EX(); gone.nodes.find((n) => n.id === 'sw').status = 'retired'; gone.nodes.find((n) => n.id === 'cam').powerW = 7;
+    open(gone);
+    const rg = energyTotals();
+    ok('a camera behind a retired switch is fed by nothing: it counts with its own figure', !rg.poe.length && rg.devices.some((d) => d.id === 'cam'), show(rg.poe));
     const over = EX(); over.groups[0].powerW = 80;
     open(over);
     const r2 = energyTotals().areas.find((a) => a.id === 'g1');

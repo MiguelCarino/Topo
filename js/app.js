@@ -2022,6 +2022,8 @@ function applyDoc(json) {
     updateUndoButtons();
     // The Expected life by type dialog, if open, shows the step's values.
     if (typeof refreshLifeDialog === 'function') refreshLifeDialog();
+    // The bill's dialog likewise (energy use, v23): undo can take the bill away.
+    if (typeof refreshBillDialog === 'function') refreshBillDialog();
     // So do the address lists and the security zones: their controls hold
     // the records the step has just replaced.
     if (window.TopoLists && !document.getElementById('listsDialog').hidden) TopoLists.render();

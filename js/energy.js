@@ -30,14 +30,17 @@
 // The box whose PoE port feeds a device (rule 4), or null: an exclusive
 // cable from one of its numbered ports that records PoE, the way poeLoad
 // (js/model.js) charges a draw to a box. A device on two PoE boxes is fed by
-// the first one its cables list.
+// the first one its cables list. A box that is planned or retired feeds
+// nothing: its own figure counts for nothing (rule 3), so a device behind it
+// keeps its own.
 function energyPoeFeeder(node, links, byId) {
     if (!node || asPoeDraw(node.poeDraw) === undefined || !canDrawPoe(node.type)) return null;
     for (const l of links) {
         if ((l.source !== node.id && l.target !== node.id) || l.source === l.target || !isExclusiveLink(l)) continue;
         const box = byId.get(l.source === node.id ? l.target : l.source);
         const port = l.source === node.id ? l.targetIface : l.sourceIface;
-        if (box && hasPortGrid(box) && PORT_ID_RE.test(port || '') && portAttrOf(box, port).poe !== null) return box;
+        if (!box || box.status === 'planned' || box.status === 'retired') continue;
+        if (hasPortGrid(box) && PORT_ID_RE.test(port || '') && portAttrOf(box, port).poe !== null) return box;
     }
     return null;
 }

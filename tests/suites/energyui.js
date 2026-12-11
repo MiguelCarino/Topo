@@ -34,6 +34,26 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const open = (doc) => { replaceDocument(doc || lab(), { origin: 'file' }); initHistory(); select(null, null); };
   setLocale('en');
   try {
+    // ---- 0. The Power draw section: closed until opened, then open for every device ----
+    try { localStorage.removeItem('nettopo_power_open'); } catch (e) { /* storage blocked */ }
+    open();
+    el('powerGroup').open = false;
+    select('pc', 'node');
+    ok('a PC has the Power draw section, closed, its summary saying what is set', !el('powerGroup').classList.contains('hidden') && !el('powerGroup').open
+      && el('powerSummary').textContent === '120 W · 8 h a day', el('powerSummary').textContent);
+    el('powerGroup').open = true;
+    el('powerGroup').dispatchEvent(new Event('toggle'));
+    select('nas', 'node');
+    ok('opened once, it stays open on the next device, and is remembered', el('powerGroup').open && localStorage.getItem('nettopo_power_open') === '1');
+    select('cam', 'node');
+    ok('a PoE camera\'s summary names the box that feeds it', el('powerSummary').textContent === 'PoE 6.49 W through SW', el('powerSummary').textContent);
+    select('vm', 'node');
+    ok('a VM has no Power draw section', el('powerGroup').classList.contains('hidden'));
+    el('powerGroup').open = false;
+    el('powerGroup').dispatchEvent(new Event('toggle'));
+    ok('closed again, it is remembered closed', localStorage.getItem('nettopo_power_open') === '0');
+    el('powerGroup').open = true;
+
     // ---- 1. The device panel ----
     open();
     select('pc', 'node');

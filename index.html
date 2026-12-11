@@ -601,6 +601,13 @@
                             <input type="checkbox" id="propNat">
                             <span class="prop-lbl">NAT / Masquerade</span>
                         </label>
+                        <!-- Power draw (js/ui.js renderPowerGroup): optional, so a
+                             section of its own, closed until opened; once opened it
+                             stays open for every device until closed (a preference
+                             of this browser). Its summary says what is set while it
+                             is closed. Not on a cloud, a VM or a container. -->
+                        <details id="powerGroup" class="asset-group power-group hidden">
+                            <summary class="asset-sum"><span data-i18n>Power draw</span><span id="powerSummary" class="asset-sum-note"></span></summary>
                         <!-- PoE (document v16, js/ui.js renderPoeDraw): what this
                              device draws from its cable, in watts or as a class
                              ("class 4"). Not on a cloud, a VM or a container. -->
@@ -625,6 +632,7 @@
                             </div>
                         </div>
                         <p id="powerViaRow" class="prop-via hidden"></p>
+                        </details>
 
                         <!-- Netplan hand-off: an action, not a stored setting. It used to be
                              a per-node "Network config file" checkbox (netcfg) that revealed
