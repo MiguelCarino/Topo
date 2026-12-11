@@ -5229,6 +5229,9 @@ records.
   small line on a selected device and a slow-link tint on the map.
 - **Maintenance windows.** An outage expected in advance (today it can be
   marked expected only once it has happened).
+- **Energy use.** Declared watts on devices and areas set against the last
+  electricity bill, with the part nothing listed accounts for. Proposed
+  2026-12-10 in docs/energy-use-plan.md; waiting on its open questions.
 
 ## Order
 
