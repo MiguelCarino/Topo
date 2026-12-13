@@ -79,7 +79,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
 
     // ---- 4. The dialog ----
     open(site(undefined));
-    ok('Address lists is in the Export menu', !!el('listsBtn') && /Address lists…/.test(el('listsBtn').textContent));
+    ok('Address lists is in the This network overview', !!el('listsBtn') && el('networkOverviewPane').contains(el('listsBtn')) && /Address lists…/.test(el('listsBtn').textContent));
     el('listsBtn').click(); await tick();
     const dlg = el('listsDialog');
     ok('it opens, empty', !dlg.hidden && !el('listsEmpty').classList.contains('hidden') && el('listsBody').children.length === 0);

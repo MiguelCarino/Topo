@@ -67,7 +67,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('an example has no card behind it', state.libraryId === null);
     ok('the bar says what it is, with Keep this network', shown('docBar') && el('docBar').classList.contains('unkept')
        && !el('docBarKeep').hidden && el('docBarName').hidden && /example/i.test(status()), status());
-    ok('and the Export menu offers Keep too', !el('saveNetworkBtn').classList.contains('hidden'));
+    ok('and the File menu offers Keep too', !el('saveNetworkBtn').classList.contains('hidden'));
     // The suites run on a virtual clock with an 8 s budget, so the waits here
     // are spent sparingly: just past AUTOSAVE_MS (800) where the timer itself
     // is the claim, a synchronous flushAutosave() everywhere else.
@@ -94,7 +94,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('the card is the document’s identity', state.libraryId === id && state.docId === id && state.docUpdated === cards()[0].updated);
     ok('the bar now shows its name and "Saved · just now"', !el('docBar').classList.contains('unkept') && el('docBarKeep').hidden
        && el('docBarName').textContent === 'Casa Roma' && status() === 'Saved · just now', status());
-    ok('and Keep leaves the Export menu', el('saveNetworkBtn').classList.contains('hidden'));
+    ok('and Keep leaves the File menu', el('saveNetworkBtn').classList.contains('hidden'));
     ok('a kept network’s files are named after its card', docFileStem() === `topo_casa-roma_${todayISO()}`, docFileStem());
 
     // ---- Autosave ----

@@ -726,6 +726,7 @@ let _canvasRendering = 0;
 let _lastCanvasMs = 0;
 function renderCanvasOnly() {
     if (holdRender()) return null;   // inside batch() (js/app.js): drawn once, when it ends
+    scheduleNetworkOverview();       // the This network overview's counts, once per frame
     const t0 = _canvasRendering ? 0 : performance.now();
     _canvasRendering++;
     try {
@@ -2369,6 +2370,40 @@ function renderPoeDraw(node) {
     });
 }
 
+// ---- This network (index.html #networkOverviewPane, docs/SCOPE.md D467) ----
+// With nothing selected, the editors of the network's own data, each with
+// what it holds: the address lists and security zones counted, the energy
+// declared against the last bill. Redrawn when shown and after each save.
+function showNetworkOverview(on) {
+    const pane = document.getElementById('networkOverviewPane');
+    if (!pane) return;
+    pane.classList.toggle('hidden', !on);
+    if (on) renderNetworkOverview();
+}
+// Every edit redraws the map, so the overview's counts follow from there,
+// at most once a frame and only while it is shown.
+let _netOvQueued = false;
+function scheduleNetworkOverview() {
+    if (_netOvQueued) return;
+    const pane = document.getElementById('networkOverviewPane');
+    if (!pane || pane.classList.contains('hidden')) return;
+    _netOvQueued = true;
+    requestAnimationFrame(() => { _netOvQueued = false; renderNetworkOverview(); });
+}
+function renderNetworkOverview() {
+    const pane = document.getElementById('networkOverviewPane');
+    if (!pane || pane.classList.contains('hidden')) return;
+    const n = (list) => (list || []).length;
+    document.getElementById('netOvLists').textContent = n(state.lists) ? t('Lists: {n}', { n: n(state.lists) }) : t('None yet');
+    document.getElementById('netOvZones').textContent = n(state.zones) ? t('Zones: {n}', { n: n(state.zones) }) : t('None yet');
+    const e = energyTotals();
+    const r1 = (x) => wattsText(Math.round(x));
+    document.getElementById('netOvEnergy').textContent = e.bill && e.kwh !== null
+        ? t('≈ {kwh} of {bill} kWh declared', { kwh: r1(e.kwh), bill: e.bill.kwh })
+        : e.bill ? t('Last bill {kwh} kWh, nothing declared', { kwh: e.bill.kwh })
+            : e.daily !== null ? t('≈ {kwh} kWh a day declared, no bill', { kwh: r1(e.daily) }) : t('Nothing declared yet');
+}
+
 // The Power draw section (index.html #powerGroup): the PoE draw and the
 // energy fields. Optional, so closed until opened; its open state is a view
 // preference of this browser, kept across devices and visits until it is
@@ -3353,6 +3388,7 @@ function renderSelection() {
     clearPropertyInputs();
     document.getElementById('propertiesPane').classList.add('hidden');
     document.getElementById('noSelectionPane').classList.add('hidden');
+    showNetworkOverview(false);
     const pane = document.getElementById('multiSelectionPane');
     pane.classList.remove('hidden');
     const nodes = selectedOf('node').length, links = selectedOf('link').length;
@@ -3455,13 +3491,13 @@ function selectNow(id, type) {
     const nameInput = document.getElementById('propName'), jumpGwBtn = document.getElementById('jumpGwBtn');
 
     if (!id) {
-        clearPropertyInputs(); pPane.classList.add('hidden'); nPane.classList.remove('hidden');
+        clearPropertyInputs(); pPane.classList.add('hidden'); nPane.classList.remove('hidden'); showNetworkOverview(true);
         // The Locate section and the reduced views' sentence (js/locate.js) say nothing of no device.
         if (typeof renderLocate === 'function') renderLocate(null);
         if (typeof renderHistoryFields === 'function') renderHistoryFields(null);
         renderCanvasOnly(); return;
     }
-    nPane.classList.add('hidden'); pPane.classList.remove('hidden');
+    nPane.classList.add('hidden'); pPane.classList.remove('hidden'); showNetworkOverview(false);
     // A device's tag and QR, or a cable's label (js/assets.js); a note has none.
     document.getElementById('printLabelBtn').classList.toggle('hidden', type !== 'node' && type !== 'link');
     if (type !== 'link') { renderCableFields(null); renderLinkWifi(null); renderLinkProviderPicker(null); }

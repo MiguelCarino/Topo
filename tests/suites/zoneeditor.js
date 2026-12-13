@@ -51,7 +51,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     renderCanvasOnly();
 
     // ---- 1. The dialog, empty ----
-    ok('Export has Security zones…', el('zonesBtn').textContent === '🧱 Security zones…');
+    ok('This network has Security zones…', el('zonesBtn').textContent === 'Security zones…' && el('networkOverviewPane').contains(el('zonesBtn')));
     el('zonesBtn').click(); await tick();
     ok('it opens, empty', !el('zonesDialog').hidden && !el('zonesEmpty').classList.contains('hidden') && !body().children.length);
     const offered = [...el('zonesDevicePick').options].map((o) => o.value).join();

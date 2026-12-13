@@ -121,7 +121,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // (Mobile batch 2); the docked rail's fixed half is held at 1280px in
     // tests/suites/railboxes.js.
     if (matchMedia('(max-width: 900px)').matches) {
-      ok('in the phone\'s drawer the panel is as tall as what it holds', getComputedStyle(props).overflowY === 'visible' && full > empty, [empty, full, rail].join(' '));
+      // Sized by what it holds either way: since D467 the empty panel holds the
+      // This network overview, which can be taller than a small device's panel.
+      ok('in the phone\'s drawer the panel is as tall as what it holds', getComputedStyle(props).overflowY === 'visible' && Math.abs(full - empty) > 1, [empty, full, rail].join(' '));
     } else {
       ok('the properties panel is half the rail, selected or not', Math.abs(empty - full) < 1 && Math.abs(empty - rail / 2) < 2, [empty, full, rail].join(' '));
     }

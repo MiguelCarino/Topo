@@ -157,7 +157,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // ---- 7. The bill's dialog (stage 3) ----
     open(Object.assign(lab(), { bill: undefined }));
     el('billBtn').click();
-    ok('Export, Electricity bill… opens the dialog, empty, nothing to remove', !el('billDialog').hidden && el('billKwh').value === '' && el('billRemoveBtn').classList.contains('hidden'));
+    ok('This network, Electricity bill… opens the dialog, empty, nothing to remove', !el('billDialog').hidden && el('billKwh').value === '' && el('billRemoveBtn').classList.contains('hidden'));
     el('billFrom').value = '2026-09-15'; el('billTo').value = '2026-11-13'; el('billKwh').value = '1,25';
     el('billSaveBtn').click();
     ok('"1,25" kWh is refused, saying how to write it', state.bill === null && el('billKwh').classList.contains('bad') && /whole kWh/.test(el('billMsg').textContent), el('billMsg').textContent);

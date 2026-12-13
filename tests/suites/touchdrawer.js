@@ -185,10 +185,14 @@ window.addEventListener('load', () => { setTimeout(async () => {
       // By finger, as a person would: swipe up over the rail until it stops.
       rail.scrollTop = 0;
       await settle();
-      for (let i = 0, last = -1; i < 30 && rail.scrollTop !== last; i++) {
-        last = rail.scrollTop;
+      // Until two swipes in a row move nothing: on a busy runner one swipe
+      // now and then is not taken as a scroll, and stopping at the first
+      // left the rail short of its end (CI, run 114 and 117).
+      for (let i = 0, still = 0; i < 40 && still < 2; i++) {
+        const last = rail.scrollTop;
         const rb = box();
         await swipe(rb.left + rb.width * 0.7, rb.bottom - 60, rb.left + rb.width * 0.7, rb.top + 140, 8);
+        still = rail.scrollTop === last ? still + 1 : 0;
       }
       const lc = lastControl();
       const lb = lc && lc.getBoundingClientRect();

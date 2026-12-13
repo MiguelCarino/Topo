@@ -2320,6 +2320,19 @@ const docFileStem = (kind = '') => topoFileStem({ org: docOrganization(), site: 
 function outgoingDoc() { return state.readOnly ? cloneData(state.readOnly.doc) : serializeDoc(); }
 
 // True (and says why) when the open document may not be edited.
+// One bar menu open at a time (D467): carino-ui.js stops a menu button's
+// click from reaching the page, so the menu already open would stay open
+// beside the new one. Caught on the way down, before that.
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest && e.target.closest('.cs-menu > [aria-haspopup]');
+    if (!btn) return;
+    document.querySelectorAll('.cs-menu').forEach((m) => {
+        if (m.contains(btn)) return;
+        const panel = m.querySelector('.cs-menu-panel'), other = m.querySelector('[aria-haspopup]');
+        if (panel && !panel.hidden) { panel.hidden = true; if (other) other.setAttribute('aria-expanded', 'false'); }
+    });
+}, true);
+
 function readOnlyRefuses() {
     if (!state.readOnly) return false;
     showToast(state.readOnly.viewer ? t('You can look at this network but not change it: you are a viewer on the server.')
@@ -3439,8 +3452,10 @@ function applyLocale(lang) {
     document.getElementById('undoBtn').textContent = `↶ ${t('Undo')}`;
     document.getElementById('redoBtn').textContent = `↷ ${t('Redo')}`;
     document.getElementById('tidyBtn').textContent = `⤢ ${t('Tidy')}`;
-    // Export (it was File, plan R3), with Settings beside it.
-    document.getElementById('exportMenuBtn').innerHTML = `📁 ${t('Export')} <span class="cs-caret">▾</span>`;
+    // File and Export (D467; Export was File before, plan R3), with Settings beside them.
+    document.getElementById('fileMenuBtn').innerHTML = `${t('File')} <span class="cs-caret">▾</span>`;
+    // Report since the owner's call on D467: reports, a link, pictures and data.
+    document.getElementById('exportMenuBtn').innerHTML = `📋 ${t('Report')} <span class="cs-caret">▾</span>`;
     document.getElementById('settingsBtn').textContent = `⚙ ${t('Settings')}`;
     if (typeof renderSettings === 'function') renderSettings();
     document.getElementById('copyUrlBtn').innerHTML = `🔗 ${t('Copy link')} <span class="cs-menu-note">${t('short URL')}</span>`;
@@ -3449,9 +3464,11 @@ function applyLocale(lang) {
     document.getElementById('exportJsonBtn').innerHTML = `📄 ${t('Back up this network')} <span class="cs-menu-note">.json</span>`;
     document.getElementById('restorePointsBtn').textContent = `↺ ${t('Restore points…')}`;
     document.getElementById('historyBtn').textContent = `🕘 ${t('History…')}`;
-    document.getElementById('listsBtn').textContent = `🛡 ${t('Address lists…')}`;
-    document.getElementById('zonesBtn').textContent = `🧱 ${t('Security zones…')}`;
-    document.getElementById('billBtn').textContent = `⚡ ${t('Electricity bill…')}`;
+    // In the This network overview (D467), plain links.
+    document.getElementById('listsBtn').textContent = t('Address lists…');
+    document.getElementById('zonesBtn').textContent = t('Security zones…');
+    document.getElementById('billBtn').textContent = t('Electricity bill…');
+    if (typeof renderNetworkOverview === 'function') renderNetworkOverview();
     document.getElementById('networkLogBtn').textContent = `≡ ${t('Network log…')}`;
     document.getElementById('csvMenuBtn').innerHTML = `📊 ${t('Spreadsheet')} <span class="cs-menu-note">CSV · TSV</span>`;
     document.getElementById('reportBtn').innerHTML = `📋 ${t('Site report')} <span class="cs-menu-note">${t('printable')}</span>`;

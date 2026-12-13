@@ -301,7 +301,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
 
     // ---- The landing and the menu ----
     renderDocBar();
-    ok('the open kept network with points offers them in the Export menu', !el('restorePointsBtn').classList.contains('hidden'));
+    ok('the open kept network with points offers them in the File menu', !el('restorePointsBtn').classList.contains('hidden'));
     openLanding(false);
     const tool = (id) => [...document.querySelectorAll(`.landing-card[data-id="${id}"] .landing-tool`)].find((b) => b.title === 'Restore points');
     ok('a card with points has Restore points', !!tool('c1'));

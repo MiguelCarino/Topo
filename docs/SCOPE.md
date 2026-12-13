@@ -5198,6 +5198,27 @@ records.
   `{ from, to, kwh }`, merged as one value. README's "power ... not drawn"
   stays true: power is recorded as numbers.
 
+- **D467. File and Export, and This network (2026-12-11).** The Export
+  menu had grown to 22 to 24 items doing four jobs, ran off a 768-pixel
+  screen and showed the Simple views ten items with no divider. The owner
+  asked for fewer options there, a less cluttered sidebar and a more
+  professional feel, after a review (four lenses, each checked). It reverses
+  plan R3's rename in part: **File** comes back for the network itself (new,
+  open, open a link, keep, back up, template, import, and its versions:
+  History, Restore points, Network log), and **Export** keeps only what
+  leaves Topo, in four labelled groups (Reports, Share, Map picture, Data).
+  The editors of the network's own data (Address lists, Security zones, the
+  Electricity bill, and a second way into Expected life by type) are not in
+  either menu: they are in the side panel's **This network** overview, shown
+  with nothing selected in the full editor, each with what it holds. Item ids
+  are kept, so every handler wires up as before; the provider's message now
+  says "File, Open a link…". Each menu is capped at 11 items by a test, and
+  its panel scrolls on a short screen. Left for later: arrow keys and group
+  roles in the shared menu component (carino/Branding), and dropping the
+  per-item icons for headings alone.
+  The owner then named the outputs menu **Report** (2026-12-11): its
+  reports come first, and the word reads plainly in every language.
+
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A
   site nobody opens keeps its last checks. Having the box work them out

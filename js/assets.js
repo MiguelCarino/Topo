@@ -666,6 +666,8 @@ function closeLifeDialog() {
     else scrim.hidden = true;
 }
 assetEl('lifeTypesBtn').addEventListener('click', openLifeDialog);
+// And from the This network overview, with nothing selected (D467).
+if (assetEl('lifeTypesBtn2')) assetEl('lifeTypesBtn2').addEventListener('click', openLifeDialog);
 lifeEl('lifeList').addEventListener('change', (e) => {
     const type = e.target.dataset && e.target.dataset.type;
     if (!type) return;

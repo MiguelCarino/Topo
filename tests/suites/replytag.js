@@ -190,7 +190,7 @@ window.addEventListener('load', async () => {
     ok('nothing is kept without a passphrase or a tag', rememberReplyTag('00000000000000cc', { pass: '' }) === false && rememberReplyTag('zz', { pass: PASS }) === false);
 
     // ---- 6. Translated ----
-    const keys = ['In the Topo app: Export, Open a link…, and paste the link.', '🔗 Open a link…', '🔗 Open a link', 'Open a link',
+    const keys = ['In the Topo app: File, Open a link…, and paste the link.', '🔗 Open a link…', '🔗 Open a link', 'Open a link',
       'Paste the link you were sent. It opens here, in this Topo.', 'This is not a Topo link, or it was cut short.',
       'This link was made by a newer Topo. Update Topo to open it.', 'A reply from {who}: opened with the passphrase you sent it with.',
       'A reply to a link you sent: opened with the passphrase you sent it with.', 'This reply was locked with a new passphrase. Ask whoever sent it for it.'];

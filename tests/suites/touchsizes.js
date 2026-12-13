@@ -156,9 +156,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
       await screen(`drawer: the library's ${lt} tab`, rail);
     }
     document.querySelector('#libraryTabs [data-tab="nodes"]')?.click();
-    // The Tidy and Export menus.
+    // The Tidy, File and Export menus.
     rail.scrollTop = 0; await settle();
-    for (const id of ['tidyMenuBtn', 'exportMenuBtn']) {
+    for (const id of ['tidyMenuBtn', 'fileMenuBtn', 'exportMenuBtn']) {
       const b = el(id);
       if (!b) continue;
       await tapEl(b);

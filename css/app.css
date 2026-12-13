@@ -516,7 +516,7 @@ select.select option, select.input option, select.select optgroup { background: 
 .own-icon { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .own-icon-pic { width: 32px; height: 32px; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
 @media (max-width: 900px) and (pointer: coarse) {
-    .reach-row .reach-btn, .reach-need, .reach-way .reach-x, .reach-way select, .reach-way .reach-in, #reachAddBtn, .own-icon .link-btn { min-height: 44px; }
+    .reach-row .reach-btn, .reach-need, .reach-way .reach-x, .reach-way select, .reach-way .reach-in, #reachAddBtn, .own-icon .link-btn, .net-ov-acts .link-btn { min-height: 44px; }
     .reach-way .reach-x { min-width: 44px; }
 }
 .asset-group { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
@@ -696,6 +696,20 @@ select.select option, select.input option, select.select optgroup { background: 
 .net-line { font-size: var(--fs-micro); color: var(--text-sec); line-height: 1.4; overflow-wrap: anywhere; }
 .net-members { font-family: inherit; }
 .net-muted { color: var(--text-muted); font-weight: 400; }
+/* The bar's File and Export menus (docs/SCOPE.md D467): a small heading per
+   group of items, and a panel that scrolls rather than running off a short
+   or touch screen. */
+.topo-menu { max-height: calc(100dvh - var(--nav-h, 56px) - 16px); overflow-y: auto; overscroll-behavior: contain; }
+.cs-menu-label { padding: 8px 12px 2px; font-family: var(--mono); font-size: var(--fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+/* This network (js/ui.js renderNetworkOverview): with nothing selected, the
+   network's own data, a row per kind. */
+.net-overview { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.net-ov-title { margin: 0 0 8px; font-family: var(--mono); font-size: var(--fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-sec); }
+.net-ov-row { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border); }
+.net-ov-row:first-of-type { border-top: 0; }
+.net-ov-k { font-size: var(--fs-micro); color: var(--text-sec); }
+.net-ov-acts { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; min-width: 0; }
+.net-ov-note { font-size: var(--fs-micro); color: var(--text-muted); }
 /* The last electricity bill's dialog (js/assets.js). */
 .bill-msg { min-height: 1.2em; margin: 8px 0 0; font-size: var(--fs-micro); color: var(--text-sec); }
 .bill-summary p { margin: 6px 0 0; }

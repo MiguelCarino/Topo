@@ -82,7 +82,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('a file nothing recognises asks for its format', I.sniff(odd).kind === 'unknown');
 
     // ---- The menu ----
-    ok('Import… and Export to NetBox… are in the Export menu', !!el('importAnyBtn') && el('exportMenu').contains(el('importAnyBtn')) && el('exportMenu').contains(el('exportNetboxBtn')));
+    // Import… brings data in: the File menu since the split (D467). Export to NetBox… leaves: Export.
+    ok('Import… is in the File menu, Export to NetBox… in the Export menu', !!el('importAnyBtn') && el('fileMenu').contains(el('importAnyBtn')) && el('exportMenu').contains(el('exportNetboxBtn')));
 
     // ---- Step 1: the files ----
     persistLibrary({ k1: { id: 'k1', name: 'Casa', doc: clone(canonicalDoc(templatesData.house)), created: 1, updated: Date.now() - 1000 } });
