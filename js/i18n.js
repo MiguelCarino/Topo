@@ -36,6 +36,7 @@
 
 const I18N = {
     es: {
+        'JavaScript licence information': 'Información de licencias de JavaScript',
         'Late shift.': 'Turno nocturno.',
         'Good morning.': 'Buenos días.',
         'Good afternoon.': 'Buenas tardes.',
@@ -386,6 +387,7 @@ const I18N = {
         'Unnamed device': 'Dispositivo sin nombre',
     },
     'pt-BR': {
+        'JavaScript licence information': 'Informações de licença do JavaScript',
         'Late shift.': 'Turno da noite.',
         'Good morning.': 'Bom dia.',
         'Good afternoon.': 'Boa tarde.',
@@ -730,6 +732,7 @@ const I18N = {
         'Unnamed device': 'Dispositivo sem nome',
     },
     ru: {
+        'JavaScript licence information': 'Сведения о лицензиях JavaScript',
         'Late shift.': 'Ночная смена.',
         'Good morning.': 'Доброе утро.',
         'Good afternoon.': 'Добрый день.',
@@ -1074,6 +1077,7 @@ const I18N = {
         'Unnamed device': 'Устройство без имени',
     },
     ja: {
+        'JavaScript licence information': 'JavaScriptのライセンス情報',
         'Late shift.': '夜勤お疲れさま。',
         'Good morning.': 'おはようございます。',
         'Good afternoon.': 'こんにちは。',

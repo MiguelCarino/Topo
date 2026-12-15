@@ -44,7 +44,7 @@ ITEMS="index.html css js fonts vendor
 carino-clock.js carino-lang.js carino-navbar.js carino-theme.css carino-theme.js carino-ui.css carino-ui.js
 carino-pdf.js carino-html2canvas.js
 logo.svg logo-color.svg logo.webp
-LICENSE"
+LICENSE jslicense.html"
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
