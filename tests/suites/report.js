@@ -97,7 +97,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   ok('and the scope note', html.includes('Torre B only.'));
   ok('the document is standalone HTML', /^<!DOCTYPE html>/.test(html) && html.includes('<style>'));
   ok('it pulls in nothing over the network',
-     !/<(script|link)\b|src="http|href="http/i.test(html.replace(/onclick="window\.print\(\)"/g, '')),
+     !/<(script|link)\b|src="http|href="http/i.test(html.replace(/<script>\n\/\/ @license [^\n]*\ndocument\.querySelector\('\[data-print\]'\)[^\n]*\n\/\/ @license-end\n<\/script>/g, '')),
      (html.match(/<(script|link)\b[^>]*>/i) || [])[0]);
   ok('it declares a print size', html.includes('@page'));
   ok('the scope-and-method paragraph is never omitted', /no device was scanned/i.test(html));
