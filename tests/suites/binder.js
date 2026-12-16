@@ -107,7 +107,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   ok('and every one points at a sheet that exists',
      links.every((m) => html.includes(`id="${m[1]}"`)));
   ok('the estate still pulls nothing over the network',
-     !/<script|<link|src="http|href="http/i.test(html.replace(/onclick="window\.print\(\)"/g, '')));
+     !/<script|<link|src="http|href="http/i.test(html.replace(/<script>\n\/\/ @license [^\n]*\ndocument\.querySelector\('\[data-print\]'\)[^\n]*\n\/\/ @license-end\n<\/script>/g, '')));
   ok('a site whose header names a different client says so',
      html.includes('Banco del Norte'));
   // No fixture site records a date, so no site sheet may print one: the header

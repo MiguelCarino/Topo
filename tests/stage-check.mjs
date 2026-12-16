@@ -62,7 +62,7 @@ try {
   const leaked = wf.filter((f) => banned.some((b) => f === b || f.startsWith(b + '/')) || f.split('/').some((p) => p.startsWith('.')));
   ok('nothing that is not the app is staged', leaked.length === 0, leaked.join(', '));
   ok('the app is there (index, scripts, fonts, vendor, licence, the clock the navbar loads)',
-     ['index.html', 'js/app.js', 'css/app.css', 'fonts/carino-fonts.css', 'vendor/README.md', 'LICENSE', 'carino-clock.js', 'carino-navbar.js'].every((f) => wf.includes(f)));
+     ['index.html', 'js/app.js', 'css/app.css', 'fonts/carino-fonts.css', 'vendor/README.md', 'LICENSE', 'jslicense.html', 'carino-clock.js', 'carino-navbar.js'].every((f) => wf.includes(f)));
   ok('and the report previews\' PDF engine with the html2canvas it loads on the first PDF',
      ['carino-pdf.js', 'carino-html2canvas.js'].every((f) => wf.includes(f)));
   const kb = wf.reduce((n, f) => n + statSync(join(web, f)).size, 0) / 1024;
@@ -80,7 +80,7 @@ try {
     writeFileSync(join(dir, 'desktop', 'THIRD-PARTY.txt'), 'licences');
     writeFileSync(join(dir, 'desktop', 'alarm.html'), opts.alarm || '<link rel="stylesheet" href="fonts/x.txt">');
     for (const d of ['css', 'js', 'fonts', 'vendor']) { mkdirSync(join(dir, d)); writeFileSync(join(dir, d, 'x.txt'), d); }
-    for (const f of ['carino-clock.js', 'carino-lang.js', 'carino-navbar.js', 'carino-theme.css', 'carino-theme.js', 'carino-ui.css', 'carino-ui.js', 'carino-pdf.js', 'carino-html2canvas.js', 'logo.svg', 'logo-color.svg', 'logo.webp', 'LICENSE']) writeFileSync(join(dir, f), f);
+    for (const f of ['carino-clock.js', 'carino-lang.js', 'carino-navbar.js', 'carino-theme.css', 'carino-theme.js', 'carino-ui.css', 'carino-ui.js', 'carino-pdf.js', 'carino-html2canvas.js', 'logo.svg', 'logo-color.svg', 'logo.webp', 'LICENSE', 'jslicense.html']) writeFileSync(join(dir, f), f);
     writeFileSync(join(dir, 'index.html'), html);
     for (const f of drop) rmSync(join(dir, f), { recursive: true });
     return run(join(dir, 'desktop', 'stage.sh'), [join(dir, 'out')]);

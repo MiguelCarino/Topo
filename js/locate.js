@@ -379,9 +379,15 @@ h2 { font-size: 16px; margin: 0 0 2px; }
   .retired { opacity: 1; }
 }
 </style></head><body>
-<div class="toolbar"><button onclick="window.print()">${esc(t('Print'))}</button><span>${esc(t('Each device: the cables it is on, the port and jack at the far end, and where that is. What is not recorded is said, never guessed.'))}</span></div>
+<div class="toolbar"><button data-print>${esc(t('Print'))}</button><span>${esc(t('Each device: the cables it is on, the port and jack at the far end, and where that is. What is not recorded is said, never guessed.'))}</span></div>
 <header><h1>${esc(title)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</header>
-<div class="sheet">${rows.map(block).join('')}</div></body></html>`;
+<div class="sheet">${rows.map(block).join('')}</div>
+<script>
+// @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-3.0-or-later
+document.querySelector('[data-print]').addEventListener('click', function () { window.print(); });
+// @license-end
+</script>
+</body></html>`;
 }
 
 // From the selection (its devices), or one device. -> what was printed, or

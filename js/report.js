@@ -2769,8 +2769,13 @@ function reportDocument(title, body) {
 <style>${reportStyles()}</style>
 </head>
 <body>
-<div class="toolbar"><button onclick="window.print()">${escapeHtml(t('Print / Save as PDF'))}</button></div>
+<div class="toolbar"><button data-print>${escapeHtml(t('Print / Save as PDF'))}</button></div>
 ${body}
+<script>
+// @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-3.0-or-later
+document.querySelector('[data-print]').addEventListener('click', function () { window.print(); });
+// @license-end
+</script>
 </body>
 </html>`;
 }

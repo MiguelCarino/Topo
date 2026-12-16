@@ -16,6 +16,7 @@
 !logo*.svg
 !logo*.webp
 !LICENSE
+!jslicense.html
 !desktop/stage.sh
 !server/
 server/dist/

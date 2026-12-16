@@ -1019,8 +1019,14 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 .cable .txt { width: 100%; }
 @media print { body { background: #fff; } .toolbar { display: none; } .sheet { display: block; padding: 0; } }
 </style></head><body>
-<div class="toolbar"><button onclick="window.print()">${esc(t('Print'))}</button><span>${esc(t('Sized for 62 × 29 mm labels, one per page. A cable gets two: one for each end.'))}</span></div>
-<div class="sheet">${body}</div></body></html>`;
+<div class="toolbar"><button data-print>${esc(t('Print'))}</button><span>${esc(t('Sized for 62 × 29 mm labels, one per page. A cable gets two: one for each end.'))}</span></div>
+<div class="sheet">${body}</div>
+<script>
+// @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-3.0-or-later
+document.querySelector('[data-print]').addEventListener('click', function () { window.print(); });
+// @license-end
+</script>
+</body></html>`;
 }
 
 // From the selection, or one device or cable. -> what was printed.
