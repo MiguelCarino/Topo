@@ -3760,7 +3760,12 @@ async function refreshReportPreview() {
         // which shares this page's origin and CSP. On the web, and in the
         // desktop app, the blob as before.
         const inline = location.protocol === 'file:';
-        const url = inline ? null : URL.createObjectURL(new Blob([b.html], { type: 'text/html;charset=utf-8' }));
+        // The frame inherits this page's CSP (script-src 'self'), which
+        // refuses the report's inline Print script and logs a violation at
+        // every redraw. The preview hides that toolbar and the dialog has its
+        // own Print, so the preview goes without it; the download keeps it.
+        const preview = b.html.replace(/<script>[\s\S]*?<\/script>\s*(?=<\/body>)/, '');
+        const url = inline ? null : URL.createObjectURL(new Blob([preview], { type: 'text/html;charset=utf-8' }));
         const old = _reportPv.url;
         const hadOne = !!(old || _reportPv.built);
         _reportPv.url = url; _reportPv.built = b;
@@ -3789,7 +3794,7 @@ async function refreshReportPreview() {
             };
             frame.onload = shown;
             setTimeout(shown, 5000);   // a frame that never says it loaded
-            if (inline) frame.srcdoc = b.html;
+            if (inline) frame.srcdoc = preview;
             else frame.src = url;
         });
         if (seq !== _reportPv.seq) return null;
