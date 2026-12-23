@@ -120,6 +120,8 @@ function providerCardHtml(p) {
         ${p.account ? `<div class="net-line mono">${escapeHtml(p.account)}</div>` : ''}
         <div class="net-line${covers ? '' : ' net-muted'}">${escapeHtml(covers ? t('Responsible for {what}', { what: covers }) : t('Not responsible for anything on the map yet.'))}</div>
         <div class="net-actions">
+            ${window.TopoWhatIf && TopoWhatIf.providerAskable(p) ? `<button type="button" class="link-btn" data-act="whatif" data-pv="${id}"
+                title="${escapeHtml(t('What would stop on the map if they stopped'))}">${escapeHtml(t('What if this fails?'))}</button>` : ''}
             <button type="button" class="link-btn" data-act="covers" data-pv="${id}" ${covered ? '' : 'disabled'}
                 title="${escapeHtml(t('Select every device and cable this provider is responsible for and show them on the map'))}">${escapeHtml(t('Select what it covers'))}</button>
             <button type="button" class="link-btn" data-act="problem" data-pv="${id}"
@@ -211,6 +213,8 @@ async function onProviderAction(e) {
         return;
     }
     if (act === 'covers') { selectProviderCovers(id); return; }
+    // What would stop if they stopped (js/whatif.js, D468): read off the map, nothing written.
+    if (act === 'whatif') { if (window.TopoWhatIf) TopoWhatIf.start('provider', id); return; }
     // Their report (D98) is Export's Provider report… and the send step's
     // Print their report (D365).
     // Their monitoring report (js/reports.js, step 7j).

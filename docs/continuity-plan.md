@@ -1,6 +1,9 @@
 # Plan: what stops if this fails
 
-Proposed 2026-12-23 (docs/SCOPE.md D468). Nothing here is built yet. Line
+Proposed 2026-12-23 (docs/SCOPE.md D468). Stages 1 and 2 landed 2026-12-23;
+the owner asked for stages 3 to 5 at once (open question 1), and they landed
+the same day with the section named "If something fails" and off by default
+(question 3, as recommended). Stage 6 waits on the trial (question 4). Line
 numbers are as of commit f4f24f3.
 
 This plan replaces PR #22 ("Digital independence"), which was closed
@@ -104,16 +107,20 @@ Each ships on its own.
 2. **This plan and D468.** No code. Meanwhile, one real site tries recording
    "what stops without it" in a custom column on devices and in the notes of
    providers and watched addresses.
-3. **What if names outside services.** `whatIfPlan` (js/whatif.js:27) takes a
+3. **What if names outside services.** (Done 2026-12-23.) `whatIfPlan` (js/whatif.js:27) takes a
    list of failed items as well as today's single `{type, id}`. A pure helper
    returns the watched addresses lost through their `via` device or a failed
    provider. The bar adds "Also unreachable: …", capped like the device list.
    Every view and language; the whatif suite grows.
-4. **What if fails a provider.** `start('provider', id)` fails what
-   `providerCovers` names: its devices, its groups' members and its cables.
+4. **What if fails a provider.** (Done 2026-12-23.) `start('provider', id)` fails what
+   `providerCovers` names, by service: a power company the devices it covers,
+   its groups' members included; an internet or cloud provider only the
+   devices and cables that name it themselves (the cloud, the modem, the line
+   in), since a room it serves keeps its devices. A cloud it stands for is the
+   way out, not a device it looks after, so it is not counted as one.
    The button appears on the provider cards of rule 3. The bar names the
    provider and whom to call.
-5. **"If something fails" in the site report.** A pure `continuityPlan()`
+5. **"If something fails" in the site report.** (Done 2026-12-23.) A pure `continuityPlan()`
    beside `whatIfPlan` returns plain data for the points of rule 4. A section
    after Providers, off by default like Energy use, printed only when it has
    rows, and one line in the plain summary passed the way `energyLine` is

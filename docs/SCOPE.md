@@ -5281,7 +5281,9 @@ records.
   marked expected only once it has happened).
 - **What stops if this fails.** What if this fails? for a whole provider
   and for outside services, and an opt-in "If something fails" section in
-  the site report (docs/continuity-plan.md, D468). Not started.
+  the site report (docs/continuity-plan.md, D468). Stages 3 to 5 landed
+  2026-12-23 (js/whatif.js, the provider cards, the report's section and
+  summary line); stage 6 waits on a trial.
 - **Energy use.** Declared watts on devices and areas set against the last
   electricity bill, with the part nothing listed accounts for
   (docs/energy-use-plan.md, D466). Stage 1, the format (v23) and the
