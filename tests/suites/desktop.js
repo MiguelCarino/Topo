@@ -88,6 +88,10 @@ window.addEventListener('load', () => { setTimeout(async () => {
     const b = await refreshReportPreview();
     const frame = el('reportPreviewFrame');
     ok('on the web the preview is still a blob: frame', !!b && /^blob:/.test(frame.getAttribute('src') || '') && !frame.hasAttribute('srcdoc'));
+    // The frame inherits the page's CSP, which refuses an inline script: the
+    // preview carries none, and the report itself keeps its Print script.
+    ok('the preview carries no script for the CSP to refuse', !!frame.contentDocument && frame.contentDocument.querySelectorAll('script').length === 0);
+    ok('the report itself keeps its Print script', /<script>[\s\S]*window\.print\(\)[\s\S]*<\/script>\s*<\/body>/.test(b.html));
     let printed = 0;
     const stub = () => { try { frame.contentWindow.print = () => { printed++; }; } catch (e) { /* not reachable */ } };
     frame.addEventListener('load', stub);
