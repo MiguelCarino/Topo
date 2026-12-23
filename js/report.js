@@ -1248,6 +1248,9 @@ function reportModelNow(searchIds) {
         // Energy use (v23, js/energy.js): what the declared watts come to over
         // the last bill, or null when nothing declares any and there is no bill.
         energy: (() => { const e = energyTotals(); return e.any || e.bill ? e : null; })(),
+        // If something fails (js/whatif.js continuityPlan, D468): what one
+        // failure would stop, read off the map, as plain rows.
+        continuity: window.TopoWhatIf ? TopoWhatIf.continuity() : [],
         portMaps: reportPortMaps(),
         // One row per VLAN, printed only once a trunk is recorded (reportVlans).
         vlans: reportVlans(),
@@ -2256,6 +2259,47 @@ function energySection(e) {
     ${e.devices.length > top.length ? `<p class="muted">${escapeHtml(t('…and {n} more.', { n: e.devices.length - top.length }))}</p>` : ''}` : '';
     return lead + sum + noteHtml + areas + devs;
 }
+// If something fails (D468, docs/continuity-plan.md): one row per point
+// whose failure stops something, biggest first, read off the map. The
+// backup line is said only where the way out is what fails.
+const CONTINUITY_REPORT_ROWS = 20;
+function continuityWho(row) {
+    return row.call.map((c) => [c.name, c.reach].filter(Boolean).join(', ')).join('; ');
+}
+function continuitySection(rows) {
+    const muted = (text) => `<span class="muted">${escapeHtml(text)}</span>`;
+    const shown = rows.slice(0, CONTINUITY_REPORT_ROWS);
+    const stops = (r) => {
+        const count = r.devices ? t(r.devices === 1 ? '{n} device' : '{n} devices', { n: r.devices }) : '';
+        const names = r.names.join(', ') + (r.devices > r.names.length ? ' …' : '');
+        return r.devices ? `<b>${escapeHtml(count)}</b>${names ? `<br>${muted(names)}` : ''}` : muted('—');
+    };
+    return `<p class="muted">${escapeHtml(joinSentences([t('What stops when one thing fails, and whom to call.'), t('From the map, not a live test.')]))}</p>
+    <table class="continuity">
+        <thead><tr><th>${escapeHtml(t('What fails'))}</th><th>${escapeHtml(t('What stops'))}</th><th>${escapeHtml(t('Also unreachable'))}</th><th>${escapeHtml(t('Backup line'))}</th><th>${escapeHtml(t('Who to call'))}</th></tr></thead>
+        <tbody>${shown.map((r) => `<tr>
+            <td><b>${escapeHtml(r.label)}</b>${r.what === 'provider' && r.service ? `<br>${muted(providerServiceLabel(r.service))}` : ''}</td>
+            <td>${stops(r)}</td>
+            <td>${r.lost.length ? escapeHtml(r.lost.join(', ')) : muted('—')}</td>
+            <td>${r.backup === null ? muted('—') : escapeHtml(t(r.backup ? 'Marked' : 'None marked'))}</td>
+            <td>${r.call.length ? escapeHtml(continuityWho(r)) : muted('—')}</td>
+        </tr>`).join('')}</tbody></table>
+    ${rows.length > shown.length ? `<p class="muted">${escapeHtml(t('…and {n} more.', { n: rows.length - shown.length }))}</p>` : ''}`;
+}
+// The client summary's line, when the section is ticked: the biggest failure
+// of the way out (an internet provider, or the cable into the internet), in
+// plain words, with whom to call.
+function continuitySummaryLine(rows) {
+    const top = (rows || []).find((r) => (r.what === 'provider' && r.service === 'internet') || r.what === 'cable');
+    if (!top) return '';
+    const text = joinSentences([
+        tn(top.devices, 'If {name} stops, 1 device is affected.', 'If {name} stops, {n} devices are affected.', { name: top.label }),
+        top.lost.length ? t('Also unreachable: {list}.', { list: top.lost.join(', ') }) : '',
+        top.call.length ? t('Call {who}.', { who: continuityWho(top) }) : ''
+    ]);
+    return `<h2>${escapeHtml(t('If something fails'))}</h2>
+    <p>${escapeHtml(text)}</p>`;
+}
 // The client summary's one line, when the section is ticked and there is a
 // bill: how much of it the listed equipment accounts for.
 function energySummaryLine(e) {
@@ -2744,7 +2788,8 @@ function summarySheet(model, opts = {}) {
     <div class="stats">${kindStats || `<div class="stat"><b>0</b><span>${escapeHtml(t('Devices'))}</span></div>`}</div>
     ${list}${room}${map ? `
     <p class="muted">${escapeHtml(t('The map of the network is on the next page.'))}</p>` : ''}${opts.energyLine && energySummaryLine(model.energy) ? `
-    ${energySummaryLine(model.energy)}` : ''}
+    ${energySummaryLine(model.energy)}` : ''}${opts.continuityLine && continuitySummaryLine(model.continuity) ? `
+    ${continuitySummaryLine(model.continuity)}` : ''}
     ${changes}
     ${who}
     <footer>
@@ -2839,6 +2884,9 @@ ${sec.findings && (model.visit || []).length ? `
 ` : ''}${sec.providers && (model.providers || []).length ? `
     <h2>${escapeHtml(t('Providers'))}</h2>
     ${providersSection(model.providers)}
+` : ''}${sec.continuity && (model.continuity || []).length ? `
+    <h2>${escapeHtml(t('If something fails'))}</h2>
+    ${continuitySection(model.continuity)}
 ` : ''}
     ${image && sec.diagram ? `<h2>${escapeHtml(t('Topology'))}</h2>
     ${away ? `<p class="muted">${escapeHtml(away)}</p>` : figure}${largeNote ? `
@@ -2915,6 +2963,9 @@ ${capacity ? `
 const REPORT_SECTIONS = [
     { key: 'findings', label: 'Findings', on: true },
     { key: 'providers', label: 'Providers', on: true },
+    // If something fails (D468, js/whatif.js continuityPlan): what one failure
+    // would stop, read off the map; off unless ticked, printed only with rows.
+    { key: 'continuity', label: 'If something fails', on: false },
     { key: 'diagram', label: 'Topology', on: true },
     { key: 'devices', label: 'Device inventory', on: true },
     { key: 'inventory', label: 'Inventory', on: true },
@@ -2984,7 +3035,7 @@ const reportTitleWord = (p) => t(p.technical ? 'Network documentation report' : 
 function reportHtml(model, image, parts) {
     const p = reportParts(parts);
     const title = model.meta.site ? `${model.meta.site} — ${reportTitleWord(p)}` : reportTitleWord(p);
-    return reportDocument(title, (p.summary ? summarySheet(model, { image, energyLine: p.sections.energy }) : '')
+    return reportDocument(title, (p.summary ? summarySheet(model, { image, energyLine: p.sections.energy, continuityLine: p.sections.continuity }) : '')
         + (p.technical ? reportSheet(model, image, { sections: p.sections, largeMap: p.largeMap, largeCols: p.largeCols, largeRows: p.largeRows, largeSkip: p.largeSkip, diagramDefined: p.summary && !!image }) : ''));
 }
 
@@ -3092,7 +3143,7 @@ function binderHtml(binder, images = {}, parts) {
         // the cover's, with the site's own where it says something else.
         const image = images[s.id] || null, diagramId = `topo-dg-${s.anchor}`;
         const summary = p.summary ? summarySheet(Object.assign({}, s.model, { meta: Object.assign({}, binder.meta, { site: '' }, pickSet(sheetMeta)) }),
-            { title: s.name, subtitle: t('Network summary'), anchorId: s.anchor, image, diagramId }) : '';
+            { title: s.name, subtitle: t('Network summary'), anchorId: s.anchor, image, diagramId, continuityLine: p.sections.continuity }) : '';
         return summary + (p.technical ? reportSheet(sheetModel, image, { title: s.name, subtitle: '', anchorId: p.summary ? '' : s.anchor, diagramId, sections: p.sections, largeMap: p.largeMap, largeCols: p.largeCols, largeRows: p.largeRows, largeSkip: p.largeSkip, diagramDefined: p.summary && !!image }) : '');
     }).join('');
     return reportDocument(title, (p.technical ? binderCoverSheet(binder, p.sections) : '') + sheets);
@@ -3568,7 +3619,8 @@ function renderReportSections(keep) {
         cb.checked = held.has(key) ? held.get(key) : on;
         const text = document.createElement('span');
         text.textContent = t(label);
-        const dim = key === 'capPorts' ? 'The nearly full switches only; Switch ports lists every port.'
+        const dim = key === 'continuity' ? 'What stops when a provider, the line out or a key device fails, read off the map.'
+            : key === 'capPorts' ? 'The nearly full switches only; Switch ports lists every port.'
             : key === 'history' ? 'What each device held at earlier back-ups and reports, from this browser. Networks kept here only.'
                 : key === 'log' ? 'Each merge into this network from another copy, newest first.'
                     : key === 'incidents' ? 'Each problem reported and each visit recorded, with who reported it and how to reach them.' : '';
