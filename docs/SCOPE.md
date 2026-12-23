@@ -5219,6 +5219,22 @@ records.
   The owner then named the outputs menu **Report** (2026-12-11): its
   reports come first, and the word reads plainly in every language.
 
+- **D468. What stops if this fails, not a drill register (2026-12-23).**
+  PR #22 ("Digital independence": business processes, seven drill
+  scenarios, three of them about AI, evidence, weights and a "Verified
+  capacity" score in a modal of its own, as document version 24) was
+  closed unmerged after a review. Drill registers, continuity scores and AI
+  scenarios are not Topo's: they are audit work Topo cannot verify, they
+  judged the site outside the one set of findings, and they cost a format
+  bump every older build would pay. The useful part, what stops when a
+  provider, a way out or a key device fails and whom to call, moves into
+  What if this fails? and an opt-in site report section, worked out from
+  the drawing, the providers and the watched addresses, with no format
+  change (docs/continuity-plan.md). One optional "What stops without it"
+  field on existing records comes only if a trial on a real site shows it
+  is used. Its open questions (the freeze, the section's name and default,
+  the trial site) are in the plan.
+
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A
   site nobody opens keeps its last checks. Having the box work them out
@@ -5263,6 +5279,9 @@ records.
   small line on a selected device and a slow-link tint on the map.
 - **Maintenance windows.** An outage expected in advance (today it can be
   marked expected only once it has happened).
+- **What stops if this fails.** What if this fails? for a whole provider
+  and for outside services, and an opt-in "If something fails" section in
+  the site report (docs/continuity-plan.md, D468). Not started.
 - **Energy use.** Declared watts on devices and areas set against the last
   electricity bill, with the part nothing listed accounts for
   (docs/energy-use-plan.md, D466). Stage 1, the format (v23) and the
