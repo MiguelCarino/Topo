@@ -733,6 +733,7 @@ function renderCanvasOnly() {
         const seq = _docSeq;
         const { reach, diag } = withLookupPass(drawCanvas);
         if (typeof mapPopDrawn === 'function') mapPopDrawn();   // js/motion.js: what is new to the map pops in
+        if (typeof renderCheckKey === 'function') renderCheckKey();   // js/checks.js: the key to the dots and rings drawn (D470)
         const live = () => (_docSeq === seq ? diag : null);
         updateTraceStatus(reach);
         validateTopology(diag);
@@ -1622,8 +1623,8 @@ function drawCanvas() {
         if (problemIds && problemIds.size && (problemIds.has(node.id) || (!!inFold && inFold.some((x) => problemIds.has(x.id))))) {
             g.appendChild(problemMarkEl(-19, 15));
         }
-        // Answer checks (js/checks.js): its state from this PC's monitor, a
-        // dot at the top centre. Only in the app, on the network it monitors.
+        // Answer checks (js/checks.js): at the top centre, a dot for its state
+        // where this page shows one, else a hollow ring, "Monitored" (D470).
         if (typeof checkMarkEl === 'function') { const ck = checkMarkEl(node); if (ck) g.appendChild(ck); }
 
         // Little ✕ on the selected node — the touch twin of the Delete key and

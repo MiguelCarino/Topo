@@ -1208,6 +1208,13 @@
                 <button id="zoomFitBtn" type="button" class="zoom-fit" data-i18n-title data-i18n-aria-label title="Fit the diagram to the view" aria-label="Fit the diagram to the view">⤢</button>
                 <button id="mapInkBtn" type="button" class="map-ink-btn" aria-pressed="false" data-i18n-title data-i18n-aria-label title="Dark background" aria-label="Dark background">◐</button>
             </div>
+            <!-- The monitoring key (js/checks.js renderCheckKey, D470): over
+                 the zoom buttons, only while a dot or a ring is drawn, the
+                 looks drawn now. HTML over the map, so no export carries it. -->
+            <div id="checkKey" class="ck-key" hidden>
+                <button id="checkKeyBtn" type="button" class="ck-key-btn" aria-expanded="true" aria-controls="checkKeyList" data-i18n-aria-label aria-label="Monitoring key"><span class="ck-key-ico" aria-hidden="true"></span><span class="ck-key-title" data-i18n>Monitoring</span><span class="ck-key-caret" aria-hidden="true">▾</span></button>
+                <ul id="checkKeyList" class="ck-key-list"></ul>
+            </div>
 
             <!-- The trace's moving cables (js/ui.js drawTraceFlow), under the
                  map on a layer of their own: the moving dashes repaint this

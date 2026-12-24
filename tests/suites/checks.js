@@ -22,7 +22,7 @@
 //     read only with the cards disabled (and no section for a device with
 //     no check), and nothing that needs the app (no Check now, no
 //     Settings…); Settings' Monitor from this PC stays hidden, no dot is
-//     drawn and nothing is asked;
+//     drawn (only the ring, "Monitored", D470) and nothing is asked;
 //   - in the app (window.__TAURI__ stubbed): Settings shows the switch off
 //     as shipped and Keep statistics at 360 days; Add a check is one undo
 //     step, as is each field; a bad port is refused; the target is kept;
@@ -30,12 +30,14 @@
 //     names the network with the tray and sign-in both ticked; Turn on sends
 //     the plan, then the switch with the tray's words in the page's language;
 //   - the app's events: the dot on the map (down, down because of a device
-//     upstream, quiet), the Check section's line, no dot in an export;
+//     upstream, quiet), its tooltip only the status's word (D470), the Check
+//     section's line, no dot in an export; the monitor in another Topo: the
+//     ring;
 //   - the last 24 h: the chart, the state bar and the numbers; "Statistics
 //     are off" with retention Off;
 //   - Keep statistics: a shorter period says what goes and deletes only
 //     after a yes; Quiet for… on the device;
-//   - turning it off takes the dots away;
+//   - turning it off takes the dots away, and leaves the rings;
 //   - every sentence translated; Japanese says PC;
 //   - the section and Settings at 360 (44px targets, 16px fields, no
 //     sideways scroll); no console error.
@@ -221,7 +223,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
       select(prn.id, 'node'); await settle();
       el('checkGroup').open = false;
     }
-    ok('…no dot on the map', !document.querySelector('#layer-nodes .node-status') && checkMarkEl(getNode(prn.id)) === null);
+    ok('…no dot on the map, only the ring (D470)', !document.querySelector('#layer-nodes .node-status:not(.ck-configured)') && !!document.querySelector('#layer-nodes .node-status.ck-configured')
+      && checkMarkEl(getNode(prn.id)).getAttribute('data-look') === 'configured');
     openSettings('monitor'); await settle();
     ok('…no Monitor from this PC in Settings', el('setMonSec').hidden === true);
     closeSettings();
@@ -318,6 +321,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
     await wait(400);
     ok('down, and down because of the switch upstream', CK.nodeLook(getNode('sw1')) === 'down' && CK.nodeLook(getNode(prn.id)) === 'cause'
       && document.querySelectorAll('#layer-nodes .node-status[data-look="down"]').length === 1 && document.querySelectorAll('#layer-nodes .node-status[data-look="cause"]').length === 1);
+    const tipOf = (id) => { const m = document.querySelector(`#ui-node-${CSS.escape(id)} .node-status title`); return m ? m.textContent : null; };
+    ok('the dot\'s tooltip is only the status\'s word (D470)', tipOf('sw1') === 'Not answering' && tipOf(prn.id) === 'Not answering because of a device upstream', [tipOf('sw1'), tipOf(prn.id)].join(' | '));
     ok('the line names the device upstream', /Not answering since .*, because SW-ACC-1 is not answering/.test(card().querySelector('.ck-now').textContent), card().querySelector('.ck-now').textContent);
     ok('no dot in an export of the map', !canvasSvgMarkup().markup.includes('node-status'));
     listener({ payload: [st('sw1/p', 'sw1', 'quiet', { quietUntil: now + 3600000 })] });
@@ -351,9 +356,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
 
     // ---- Another Topo runs the monitor ----
     info.elsewhere = true; await CK.refreshInfo();
-    ok('when the monitor runs in another Topo, no dot is drawn here', checkMarkEl(getNode(prn.id)) === null);
+    ok('when the monitor runs in another Topo, no dot is drawn here: the ring', checkMarkEl(getNode(prn.id)).getAttribute('data-look') === 'configured');
     info.elsewhere = false; await CK.refreshInfo();
-    ok('…and it is back once it runs here', checkMarkEl(getNode(prn.id)) !== null);
+    ok('…and the dot is back once it runs here', !['configured', null].includes(checkMarkEl(getNode(prn.id)).getAttribute('data-look')), checkMarkEl(getNode(prn.id)).getAttribute('data-look'));
     // An interval from a file that the list does not hold shows as itself.
     getNode(prn.id).checks[0].interval = 45; select(prn.id, 'node'); await settle();
     ok('an unlisted interval shows as itself', card().querySelector('[data-f="interval"]').selectedOptions[0].textContent === '45 s', card().querySelector('[data-f="interval"]').selectedOptions[0].textContent);
@@ -416,7 +421,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('off: the app is told', await until(() => info.on === false) && lastSet().args.args.on === false);
     closeSettings();
     renderCanvasOnly(); await settle();
-    ok('…and the dots go', !document.querySelector('#layer-nodes .node-status'));
+    ok('…and the dots go, the rings stay', !document.querySelector('#layer-nodes .node-status:not(.ck-configured)') && !!document.querySelector('#layer-nodes .node-status.ck-configured'));
     ok('no console error', !errors.length, errors.slice(0, 3).join(' | '));
   } catch (err) {
     ok('the suite ran to the end', false, err && (err.stack || err.message));

@@ -4214,6 +4214,8 @@ it asked, from the PC that asked, and for nothing else.
   say once: "Topo checks only what you ask it to. Anything not checked has
   no state." A test holds that a network with no checks shows no state
   anywhere, and that the report's figures count checked items only.
+  (Amended by D470: a checked device that shows no state carries a hollow
+  ring, "Monitored", which is not a state.)
 - **D381. Check now: one question, once.** Every device's Answer checks
   and every watched address get **Check now** (desktop app only): it runs
   the item's checks once from this PC, or a ping when it has none, and
@@ -5264,6 +5266,33 @@ records.
   trusted or not); both would change what the app asks and need their own
   decision. Check now's line ("From this PC: no answer (timeout)") keeps
   the raw code for now.
+
+- **D470. Which devices are monitored, on the map (2026-12-24).** Amends
+  D380. Until now a device's checks showed on the map only where its state
+  did (the desktop app monitoring this network, a server's site monitors, a
+  visit monitor), so on the website, the zip, the app watching another
+  network, and on a server's site before the first status, nothing told a
+  checked device from an unchecked one. Now a device with answer checks and
+  no state shown on this page carries a hollow ring in the dot's place (same
+  spot and size, outlined, in a neutral ink the dark and blueprint maps
+  repaint as their own), in the full editor and the simple views alike. The
+  ring is not a state and D380 stands: it is not "unknown", it is never
+  counted and it puts no row in a report; it says only that the device is
+  set up to be checked, and a device with no checks still has no mark, nor
+  has a retired or planned one, which no monitor checks (monitorPlan). The
+  owner's call on the tooltip: "shorten the hovering message to the status
+  itself for nodes who have the monitoring enabled". A dot's tooltip is
+  only its look's word ("Answering", "Slow", "Not answering", "Flapping",
+  "Quiet (maintenance)"…), the ring's "Monitored"; the lines per check
+  stay in the device's Answer checks. A small key over the zoom buttons
+  (the one corner of the map nothing else takes; on a phone held sideways,
+  where the zoom column reaches the top bar's row, left of it above the
+  handy bar, clear of the findings pill) appears only while a dot
+  or ring is drawn, lists only the looks drawn, worst first, and folds to
+  one button, kept in this browser. The ring and the key are the screen's
+  only, as the dot is: exports, copies, printing and reports carry neither.
+  The redraw still happens only when a mark changes (the dots' signature
+  now holds the ring too). Suites `monitoredmark`, `monitoredmarkland`.
 
 - **D471. Every tab follows the selection (2026-12-24).** The owner asked:
   "whenever selecting a node, each tab should show the information related
