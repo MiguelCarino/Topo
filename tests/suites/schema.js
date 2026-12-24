@@ -88,7 +88,9 @@ window.addEventListener('load', () => {
   // poeDraw; tests/suites/vlanmodel.js holds the keys themselves).
   // And every sample's declared power (powerW, powerHours: v23; js/data.js
   // "Power in the samples").
-  const LATER_KEYS = ['host', 'group', 'rackU', 'rackHeight', 'rackFace', 'rackDepth', 'serial', 'assetTag', 'providers', 'inService', 'serviced', 'serviceEvery', 'portAttrs', 'poeBudget', 'poeDraw', 'extra', 'powerW', 'powerHours'];
+  // And the answer checks some samples carry, Record only (checks, outage:
+  // v19-v20; D469; tests/suites/checkslab.js holds the keys themselves).
+  const LATER_KEYS = ['host', 'group', 'rackU', 'rackHeight', 'rackFace', 'rackDepth', 'serial', 'assetTag', 'providers', 'inService', 'serviced', 'serviceEvery', 'portAttrs', 'poeBudget', 'poeDraw', 'extra', 'powerW', 'powerHours', 'checks', 'outage'];
   // The fourth: Wi-Fi (v12). Smart Home, Retail, Hotel, the Showcase and
   // Common Errors ship radios on their wireless interfaces and associations
   // on their wireless links, which the reference drops (a radio) or never

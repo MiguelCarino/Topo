@@ -446,7 +446,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // A group by its path, not its id: devices.csv read before groups.csv
     // makes the groups it names under ids of its own, and groups.csv then
     // finds them by name (csvPlanGroups); nothing is lost, the ids differ.
-    const devSig = () => state.nodes.map((n) => { const o = serializeNode(n); if (o.group) o.group = groupPathOf(n); return JSON.stringify(o); }).sort().join('\n');
+    // Without the answer checks and what an outage does, which are not in
+    // the spreadsheet (D229) and which some samples carry (D469).
+    const devSig = () => state.nodes.map((n) => { const o = serializeNode(n); if (o.group) o.group = groupPathOf(n); delete o.checks; delete o.target; delete o.outage; return JSON.stringify(o); }).sort().join('\n');
     const grpSig = () => (serializeGroups(state.groups) || []).map((g) => JSON.stringify({ ...g, id: undefined, parent: undefined, path: groupPath(groupById(g.id)) })).sort().join('\n');
     const effSig = () => state.nodes.map((n) => `${n.id}:${effectiveGw(n)}|${effectiveDns(n)}`).sort().join(' ');
     // The samples' own columns (the Watts every sample carries) come back as

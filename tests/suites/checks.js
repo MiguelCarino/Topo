@@ -16,8 +16,13 @@
 //     groups innermost first, and the upstream chain for root cause: from
 //     the device's own router when this PC is not on the map, from this PC
 //     (found by its MAC) when it is;
-//   - on the website (no window.__TAURI__) the Check section and Settings'
-//     Monitor from this PC stay hidden, no dot is drawn, nothing is asked;
+//   - on the website (no window.__TAURI__) the device panel shows and
+//     edits Answer checks (D427), with the line that only a desktop app
+//     that monitors the network runs them, ＋ Add a check as one undo step,
+//     read only with the cards disabled (and no section for a device with
+//     no check), and nothing that needs the app (no Check now, no
+//     Settings…); Settings' Monitor from this PC stays hidden, no dot is
+//     drawn and nothing is asked;
 //   - in the app (window.__TAURI__ stubbed): Settings shows the switch off
 //     as shipped and Keep statistics at 360 days; Add a check is one undo
 //     step, as is each field; a bad port is refused; the target is kept;

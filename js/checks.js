@@ -381,12 +381,9 @@ function nowText(s, node) {
         const cause = s.cause ? getNode(s.cause) : null;
         parts.push(cause ? t('Not answering since {time}, because {name} is not answering', { time: dateTimeText(s.since), name: cause.name || cause.id })
             : t('Not answering since {time}', { time: dateTimeText(s.since) }));
-        if (s.status === 'resolve') parts.push(t('The name does not resolve from this PC.'));
-        else if (s.status) parts.push(s.status);
+        if (s.status) parts.push(reasonText(s.status));
     } else {
-        const why = { 'no-icmp': 'This PC may not ping, and the device documents no TCP port to ask instead.', resolve: 'The name does not resolve from this PC.',
-            address: 'The device has no address to ask.', 'no-name': 'Give the name to ask.', 'no-port': 'Give the port to ask.' }[s.status];
-        parts.push(why ? t(why) : s.checked ? t('Answering again: not sure yet') : t('Not checked yet'));
+        parts.push(SKIP_CODES.includes(s.status) ? reasonText(s.status) : s.checked ? t('Answering again: not sure yet') : t('Not checked yet'));
     }
     if (s.flapping) parts.push(t('Flapping: 4 changes in 30 min'));
     if (s.via === 'tcp' && !s.status.startsWith('no-')) parts.push(t('TCP, not ping'));
@@ -399,6 +396,96 @@ function nowText(s, node) {
     return parts.join(' · ');
 }
 const certWarn = (s) => !!(s && s.certNotAfter && (s.certNotAfter * 1000 - Date.now()) / DAY_MS <= 14);
+// The warning line under a check whose certificate has ended or ends within
+// 14 days (D469), where the app read its end date (HTTPS, TLS, SMTP, IMAP,
+// POP). The page counts the days; the app reads the date and nothing more.
+function certWarnText(s) {
+    if (!certWarn(s)) return '';
+    return s.certNotAfter * 1000 < Date.now() ? t('The certificate has ended. Renew it: clients refuse an ended certificate.')
+        : t('The certificate ends within 14 days. Renew it before then.');
+}
+// Puts the card's warning line right after its `.ck-now` line, changes it or
+// takes it away, as a new status from the app says (refreshOpenSection).
+function syncCertLine(card, s) {
+    const text = certWarnText(s);
+    let line = card.querySelector('.ck-cert');
+    if (!text) { if (line) line.remove(); return; }
+    if (!line) {
+        line = document.createElement('p');
+        line.className = 'rail-note ck-note ck-warn ck-cert';
+        const now = card.querySelector('.ck-now');
+        if (now) now.after(line); else card.querySelector('.ck-head').after(line);
+    }
+    line.textContent = text;
+}
+
+// Why a check is not answering, in a sentence (D469): every code the app
+// sends (desktop/src-tauri/src/checks.rs and checks_more.rs). A code this
+// page does not know yet is shown as the app sent it.
+const REASONS = {
+    timeout: 'No answer in time.',
+    refused: 'The connection was refused: nothing listens on that port.',
+    closed: 'The connection was closed before an answer came.',
+    unreachable: 'There is no way to it from this PC (unreachable).',
+    error: 'The network gave an error this PC could not name.',
+    tls: 'The secure (TLS) connection could not be set up.',
+    'bad-reply': 'It answered, but not as this check expects.',
+    aborted: 'It broke off the DICOM association (A-ABORT).',
+    'no-verification': 'It does not accept a DICOM echo (Verification) from this AE title.',
+    unsynchronized: 'The time server is not synchronised itself.',
+    NOANSWER: 'The DNS server has no address for the name.',
+    NXDOMAIN: 'The DNS server says the name does not exist.',
+    SERVFAIL: 'The DNS server failed to look the name up.',
+    REFUSED: 'The DNS server refused to answer this PC.',
+    FORMERR: 'The DNS server did not understand the question.',
+    NOTIMP: 'The DNS server does not answer this kind of question.',
+    BYE: 'The mail server said goodbye at once (BYE).',
+    '-ERR': 'The mail server answered with an error (-ERR).',
+    // Skipped: the check could not be asked from this PC (unknown, not down).
+    'no-icmp': 'This PC may not ping, and the device documents no TCP port to ask instead.',
+    resolve: 'The name does not resolve from this PC.',
+    address: 'The device has no address to ask.',
+    'no-name': 'Give the name to ask.',
+    'no-port': 'Give the port to ask.',
+    protocol: 'This app does not know how to ask that. Update the desktop app.'
+};
+const SKIP_CODES = ['no-icmp', 'resolve', 'address', 'no-name', 'no-port', 'protocol'];
+function reasonText(code) {
+    const s = String(code == null ? '' : code).trim();
+    if (!s) return '';
+    if (Object.prototype.hasOwnProperty.call(REASONS, s)) return t(REASONS[s]);
+    let m = /^rejected (\d+)\/(\d+)\/(\d+)$/.exec(s);
+    // A-ASSOCIATE-RJ (PS3.8 9.3.4): result, source, reason.
+    if (m && m[2] === '1' && m[3] === '7') return t('It refused the DICOM association: the called AE title is not one it knows.');
+    if (m && m[2] === '1' && m[3] === '3') return t('It refused the DICOM association: the calling AE title is not one it accepts.');
+    if (m && m[2] === '3') return t('It refused the DICOM association for now: it is busy or at its limit.');
+    if (m) return t('It refused the DICOM association ({code}).', { code: `${m[1]}/${m[2]}/${m[3]}` });
+    // A kiss-o'-death with no readable code (its refid all zero bytes) comes as "KoD" alone.
+    if (s === 'KoD') return t('The time server told this PC to stop asking.');
+    if (/^KoD /.test(s)) return t('The time server told this PC to stop asking ({code}).', { code: s });
+    if ((m = /^RCODE(\d+)$/.exec(s))) return t('The DNS server answered with error {code}.', { code: m[1] });
+    if ((m = /^http (\d{3})$/.exec(s))) return t('The printer\'s web server answered with error {code}.', { code: m[1] });
+    if (/^\d{3}$/.test(s)) return t('It answered with error {code}.', { code: s });
+    // A DICOM echo's or an IPP request's status word (and a printer's state).
+    if (/^[0-9A-F]{4}(?: |$)/.test(s)) return t('It answered with failure status {code}.', { code: s });
+    return s;
+}
+// What keeps a check from ever running, said on its card (D469). Not
+// findings: a check is the monitor's business, and a sample (or a site) is
+// not judged by one that is not filled in yet.
+function checkWarnings(node, c) {
+    const out = [];
+    if (!node || !c) return out;
+    if (c.proto === 'dns' && !c.name) out.push(t('No name to ask: a DNS check needs one, so it never runs.'));
+    if (c.proto !== 'ping' && !checkPortOf(c)) out.push(t('No port: a {proto} check needs one, so it never runs.', { proto: protoLabel(c.proto) }));
+    // A watched address has one address and no `ip` on its checks.
+    if (!node.address) {
+        const ips = getValidIps(node).map((p) => p.ip.toString());
+        if (!ips.length) out.push(t('This device has no address, so its checks never run.'));
+        else if (c.ip && !ips.includes(c.ip)) out.push(t('{ip} is not one of this device\'s addresses, so the check asks {first} instead.', { ip: c.ip, first: ips[0] }));
+    }
+    return out;
+}
 // NTP (step 7k, D155): the clock's offset, a warning above 1 s either way.
 const NTP_WARN_MS = 1000;
 const offsetWarn = (s) => !!(s && s.offsetMs != null && Math.abs(s.offsetMs) > NTP_WARN_MS);
@@ -623,6 +710,8 @@ function checkCardHtml(node, c, ro, seen) {
         + `<span class="ck-port mono">${escapeHtml(node.address || checkHost(node, c) || '')}${c.proto !== 'ping' && checkPortOf(c) ? ':' + checkPortOf(c) : ''}</span>`
         + (ro ? '' : `<button type="button" class="if-del ck-del" data-ck="del" title="${escapeHtml(t('Remove this check'))}" aria-label="${escapeHtml(t('Remove this check'))}">✕</button>`) + '</div>';
     h += seen ? seen.html : `<p class="ck-now ck-now-${lk}${warnOf(s) ? ' ck-warn' : ''}" aria-live="polite">${escapeHtml(live() ? nowText(s, node) : '')}</p>`;
+    const cert = certWarnText(seen ? serverStatus(node, key) : s);
+    if (cert) h += `<p class="rail-note ck-note ck-warn ck-cert">${escapeHtml(cert)}</p>`;
     h += '<div class="prop-grid ck-grid">';
     h += `<div><label class="prop-lbl" for="${id('proto')}">${escapeHtml(t('Asks'))}</label><select id="${id('proto')}" class="select" data-f="proto"${dis}>`
         + CHECK_PROTOCOLS.filter((p) => p !== 'smtp' || c.proto === 'smtp' || !!node.address || smtpPortsOf(node).length)
@@ -660,6 +749,7 @@ function checkCardHtml(node, c, ro, seen) {
     h += `<div><label class="prop-lbl" for="${id('slow')}">${escapeHtml(t('Slow above (ms)'))}</label><input type="text" id="${id('slow')}" class="input mono" inputmode="numeric" maxlength="6" autocomplete="off" data-f="slowMs" placeholder="—" value="${escapeHtml(c.slowMs ? String(c.slowMs) : '')}"${dis}></div>`;
     h += '</div>';
     h += monitorsChoiceHtml(c, dis);
+    checkWarnings(node, c).forEach((w) => { h += `<p class="rail-note ck-note ck-warn ck-never">${escapeHtml(w)}</p>`; });
     if (c.proto === 'smtp' && !node.address && !smtpDocumented(node, c)) {
         h += '<p class="rail-note ck-note ck-warn">' + escapeHtml(t('This device does not document SMTP on port {port} (Allowed ports), so this check is not run.', { port: checkPortOf(c) })) + '</p>';
     }
@@ -901,6 +991,7 @@ function refreshOpenSection(list) {
         const now = card.querySelector('.ck-now');
         now.textContent = nowText(s, node);
         now.className = `ck-now ck-now-${lk}${warnOf(s) ? ' ck-warn' : ''}`;
+        syncCertLine(card, s);
         card.querySelector('.ck-dot').className = `ck-dot ck-${lk}`;
         const c = node.checks.find((x) => `${node.id}/${x.id}` === s.key);
         if (c) loadHistory(node, c);
@@ -1189,7 +1280,7 @@ function serverStatusChanged() {
 }
 window.TopoChecks = { state: _ck, hasHost, monitorPlan, monitorChains, refreshInfo, onStatuses, look, nodeLook, nowText,
     readMacs, checkNowSpecs, runCheckNow, watchHolder, holderLook, checkCardHtml, APP_RUNS_CHECKS, applyCheckField, loadHistory, quietItem, quietNow, quietUntil, QUIET_FOR, QUIET_WORDS, LOOK_WORDS, NOT_CHECKED_RULE,
-    monitorOn, live, watching, serverMode, protoLabel, warnOf, ownerOfSite,
+    monitorOn, live, watching, serverMode, protoLabel, warnOf, ownerOfSite, reasonText, checkWarnings, certWarnText,
     dayBuckets, daySummary, quietUntil, pushPlan, firstCheckFor, labels, meOnMap, serverStatusChanged, statusesOf, redrawDots,
     pushPlanNow: () => { _ck.sent = ''; return pushPlan(true); } };
 })();
