@@ -281,7 +281,12 @@ window.addEventListener('load', () => { setTimeout(() => {
     const shapes = {
       reversed: (r, p) => ({ dhcp: true, dhcpFirst: bigToIp(r.first + 3n, p.kind).toString(), dhcpLast: bigToIp(r.first + 1n, p.kind).toString() }),
       off: (r, p) => ({ dhcp: false, dhcpFirst: bigToIp(r.first, p.kind).toString(), dhcpLast: bigToIp(r.last, p.kind).toString() }),
-      outside: (r, p) => ({ dhcp: true, dhcpFirst: p.kind === 'ipv4' ? '198.51.100.10' : '2001:db8:ffff::10', dhcpLast: p.kind === 'ipv4' ? '198.51.100.20' : '2001:db8:ffff::20' }),
+      // A documentation range the network is not: the Monitoring Lab (D469)
+      // has a subnet in each of TEST-NET-1, -2 and -3.
+      outside: (r, p) => {
+        const v4 = ['198.51.100.', '192.0.2.', '203.0.113.'].find((a) => { const n = ipToBig(parseIpText(a + '10')); return n < r.first - 1n || n > r.last + 1n; });
+        return { dhcp: true, dhcpFirst: p.kind === 'ipv4' ? v4 + '10' : '2001:db8:ffff::10', dhcpLast: p.kind === 'ipv4' ? v4 + '20' : '2001:db8:ffff::20' };
+      },
       half: (r, p) => ({ dhcp: true, dhcpFirst: bigToIp(r.first, p.kind).toString(), dhcpLast: '' }),
       unreadable: () => ({ dhcp: true, dhcpFirst: 'abc', dhcpLast: 'def' }),
       family: (r, p) => ({ dhcp: true, dhcpFirst: p.kind === 'ipv4' ? 'fd00::10' : '10.0.0.10', dhcpLast: p.kind === 'ipv4' ? 'fd00::20' : '10.0.0.20' }),

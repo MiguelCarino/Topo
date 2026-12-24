@@ -5235,6 +5235,36 @@ records.
   is used. Its open questions (the freeze, the section's name and default,
   the trial site) are in the plan.
 
+- **D469. A Monitoring Lab, and answer checks that say what is wrong
+  (2026-12-24).** Answer checks worked, but nothing showed them: no sample
+  had one, a failure read as the app's raw code ("rejected 1/1/7",
+  "bad-reply"), and a check that could never run (a DNS check with no name,
+  a TCP check with no port, an address the device does not have, a device
+  with no address) said nothing, the third quietly asking the device's first
+  address instead. Now: the **Monitoring Lab**, a full-only Examples card
+  just before the Full Showcase, has one device for each of the 15 kinds on
+  documentation addresses (TEST-NET-1, -2 and -3), so every check fails
+  when monitored and every reason shows, four checks wrong on purpose, and
+  three watched addresses through its router; the full Imaging Centre,
+  Retail POS, Hospital and Full Showcase carry a few checks where they
+  belong. Every sample check and watched address has an id of its own and
+  is Record only, so a sample monitored by mistake raises no issue and no
+  alarm; the simple samples have none. Every code the app can send
+  (desktop/src-tauri/src/checks.rs, checks_more.rs) reads as a sentence in
+  the page's language, and a code the page does not know yet is shown as
+  sent. The four that can never run are warned on the check's card, not
+  raised as findings: a check is the monitor's business, and every sample
+  must still open with no finding. A certificate that has ended or ends
+  within 14 days gets a warning line on the card, from the end date the app
+  already reads. `has:check` (`checks`, `monitored`) and `has:watch`
+  (`watched`) join the search, and the Table a read-only Checks column
+  ("2 · DICOM, HTTPS"). Left out on purpose: an expected HTTP status (any
+  answer below 500 still counts as answering) and real certificate
+  validation in Rust (the app still reads the end date of any certificate,
+  trusted or not); both would change what the app asks and need their own
+  decision. Check now's line ("From this PC: no answer (timeout)") keeps
+  the raw code for now.
+
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A
   site nobody opens keeps its last checks. Having the box work them out

@@ -442,6 +442,15 @@ function tvEnergyColumn() {
         show: (row) => { const v = kwh(row); return v === null ? shown('—', { muted: true }) : shown(wattsText(Math.round(v * 10) / 10)); } };
 }
 
+// A device's answer checks in a cell: the count, then each kind once in
+// the order the device lists them, by its short name.
+function tvChecksText(n) {
+    const list = n && Array.isArray(n.checks) ? n.checks : [];
+    if (!list.length) return '';
+    const kinds = [...new Set(list.map((c) => (c.proto === 'ping' ? 'Ping' : String(c.proto).toUpperCase())))];
+    return `${list.length} · ${kinds.join(', ')}`;
+}
+
 // Whether an interface row holds VLANs of its own. Not a radio; not a bond
 // member (portVlans reads its bond's, js/model.js), and not a faceplate port
 // on a switch or an AP (its VLANs are the Ports tab's, node.portAttrs).
@@ -654,6 +663,12 @@ const TV_COLS = {
             // Kept as typed, line breaks and all; only blank space is nothing.
             parse: (text) => ({ value: String(text == null ? '' : text).trim() ? String(text) : '' }),
             show: (row) => shown(oneLine(row.data.notes), { title: row.data.notes }) }),
+        // Its answer checks (D469): how many and of which kinds, "2 · DICOM,
+        // HTTPS"; blank for none. Offered once a device has one. Worked out,
+        // never typed: they are edited in the device's Answer checks.
+        { key: 'checks', label: 'Checks', plain: true, rec: 'node', editor: null, sort: 'text',
+          when: () => state.nodes.some((n) => Array.isArray(n.checks) && n.checks.length > 0),
+          show: (row) => shown(tvChecksText(getNode(row.ref.nodeId))) },
         { key: 'severity', label: 'Findings', plain: true, rec: 'node', editor: null, sort: 'sev',
           show: (row) => (row.data.severity ? shown(t(SEV_WORD[row.data.severity]), { sev: row.data.severity }) : shown('')) }
     ],

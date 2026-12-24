@@ -324,6 +324,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     callcenter_simple: ['5ef89116:34469', 'e5d812ff:32353', '2e9b2ddb:38147'],
     campus: ['bfb3197f:38438', '2d1c14a0:35876', '7dba3b10:41670'],
     campus_simple: ['fd715430:33418', '238cb65:31482', '41307ccd:37276'],
+    // The Monitoring Lab (D469); the samples' answer checks are not in the
+    // report, so the others' values held.
+    checksLab: ['1255289:44642', '9421734:41817', 'c5315374:47611'],
     datacenter: ['4d62cd88:59112', '7c533eb7:55334', '7efcb353:61128'],
     datacenter_simple: ['7d9a2857:32125', '42916dcf:30414', '7bc64045:36208'],
     errors: ['1851888a:34206', 'dfba9c58:31253', '2e6475e:37047'],
