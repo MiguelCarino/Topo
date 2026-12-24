@@ -83,10 +83,23 @@ function renderGroupsPanel(force) {
     const list = document.getElementById('groupList');
     const tree = groupTree();
     const counts = groupCounts();
+    // With a selection (js/tabscope.js, D471): the groups the selected
+    // devices are in and every group round them, in tree order; the ones
+    // holding a selected device (or the frame picked) are marked.
+    const sc = TopoScope.current('groups');
+    const hit = new Set(), chain = new Set();
+    if (sc) {
+        if (sc.group) hit.add(sc.group.id);
+        sc.devices.forEach((n) => { const g = groupById(n.group); if (g) hit.add(g.id); });
+        hit.forEach((id) => groupChain(groupById(id)).forEach((g) => chain.add(g.id)));
+    }
+    const shown = sc ? tree.filter((e) => chain.has(e.group.id)) : tree;
+    TopoScope.bar('groups', list, sc, shown.length, tree.length);
     // Energy use (v23): each area's figure over the bill's days, worked out
     // once for every card.
     const energy = new Map(energyTotals().areas.map((a) => [a.id, a]));
-    list.innerHTML = tree.length ? tree.map((e) => groupCardHtml(e, counts, tree, energy)).join('')
+    list.innerHTML = shown.length ? shown.map((e) => groupCardHtml(e, counts, tree, energy, hit.has(e.group.id))).join('')
+        : sc && tree.length ? ''
         : `<p class="rail-note">${escapeHtml(t('No groups yet. Add a building, a room or a rack with + Group, then put devices in it from their Asset section.'))}</p>`
             + (locationsToGroup().length ? `<div class="grp-from-loc">
                 <p class="rail-note">${escapeHtml(t('Some devices have a location typed in. Topo can read the groups out of it: "Building A / Server room / Rack 3" becomes three groups, one inside the other.'))}</p>
@@ -98,7 +111,8 @@ function renderGroupsPanel(force) {
 
 const devicesText = (n) => t(n === 1 ? '{n} device' : '{n} devices', { n });
 
-function groupCardHtml({ group: g, depth }, counts, tree = groupTree(), energy = null) {
+// hit: the card holds a selected device, or is the frame picked (js/tabscope.js).
+function groupCardHtml({ group: g, depth }, counts, tree = groupTree(), energy = null, hit = false) {
     const id = escapeHtml(g.id);
     const open = _grpEditOpen.has(g.id);
     const deep = counts.deep.get(g.id) || 0, own = counts.own.get(g.id) || 0;
@@ -118,7 +132,7 @@ function groupCardHtml({ group: g, depth }, counts, tree = groupTree(), energy =
         .filter((e) => e.group.id !== g.id && !below.has(e.group.id))
         .map((e) => ({ id: e.group.id, label: groupOptionIndent(e.depth) + groupLabel(e.group) })));
     const option = (value, label, on) => `<option value="${escapeHtml(value)}"${on ? ' selected' : ''}>${escapeHtml(label)}</option>`;
-    return `<article class="net-card grp-card" data-grp="${id}" style="--grp-depth:${Math.min(depth, GROUP_INDENT_MAX)}">
+    return `<article class="net-card grp-card${hit ? ' scope-hit' : ''}" data-grp="${id}" style="--grp-depth:${Math.min(depth, GROUP_INDENT_MAX)}">
         <div class="net-head">
             <span class="grp-name">${escapeHtml(groupLabel(g))}</span>
             <span class="chip-tag">${escapeHtml(kind)}</span>

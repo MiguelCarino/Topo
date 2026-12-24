@@ -183,7 +183,7 @@ function pressNode(event, node) {
     // group's node expands the group, and selects nothing; a drag
     // moves it (js/groupmap.js, "Hosts on the map").
     if (!event.button && isHostFolded(node.id)) armHostFoldTap(event, node.id);
-    else if (!ofSet) { select(node.id, 'node'); showEditorForMapPick(); }
+    else if (!ofSet) select(node.id, 'node');
 }
 
 const paletteContainer = document.getElementById('nodePalette');
@@ -1239,7 +1239,7 @@ function drawCanvas() {
         }
         line.addEventListener('mousedown', (event) => {
             event.stopPropagation();
-            if (addsToSelection(event) || selectMoreTap(event)) toggleSelected('link', link.id); else { select(link.id, 'link'); showEditorForMapPick(); }
+            if (addsToSelection(event) || selectMoreTap(event)) toggleSelected('link', link.id); else select(link.id, 'link');
         });
         if (qm && !qm.links.has(link.id)) line.classList.add('q-dim');
         // A back-up way out (link.uplink): broken long, whatever it is made of.
@@ -1354,7 +1354,7 @@ function drawCanvas() {
             chip.appendChild(title);
             chip.addEventListener('mousedown', (event) => {
                 event.stopPropagation();
-                if (addsToSelection(event) || selectMoreTap(event)) toggleSelected('link', link.id); else { select(link.id, 'link'); showEditorForMapPick(); }
+                if (addsToSelection(event) || selectMoreTap(event)) toggleSelected('link', link.id); else select(link.id, 'link');
             });
             lLinks.appendChild(chip);
         }
@@ -3333,14 +3333,10 @@ function setLibraryPinned(on) {
     updateRailWrap();
 }
 // A device or cable picked on the map while a panel about the whole network
-// is up: the panel turns to its editor (Configuration), since that is what a
-// pick on the map is for. A pick from inside the panel (a Findings line,
-// Select members) keeps the panel; it never comes through here. The
-// visit's report keeps its tab (provider mode, js/providermode.js).
-function showEditorForMapPick() {
-    const tab = activeConfigTab();
-    if (tab !== 'visit' && NETWORK_TABS.includes(tab)) showConfigTab('config');
-}
+// is up no longer turns it to Configuration (D471, which replaced that rule
+// of docs/ui-workflow-review.md): the panel stays and narrows to what
+// concerns the pick (js/tabscope.js), as it does for a group's frame and a
+// Shift-click.
 function updateRailWrap() {
     const rail = document.querySelector('.topo-rail');
     const row = document.getElementById('libWrapRow');
@@ -3474,7 +3470,8 @@ function centreOnNodes(nodes) {
 
 // Whoever shows the selection outside the rail (the phone's selection bar,
 // js/mobile.js) hears of every change, as the trace button does of trace
-// ('topo:tracechange', js/app.js).
+// ('topo:tracechange', js/app.js); so do the whole-network tabs, which
+// narrow to it (js/tabscope.js).
 function announceSelection() { document.dispatchEvent(new CustomEvent('topo:selectionchange')); }
 
 function select(id, type) {
@@ -3496,6 +3493,8 @@ function selectNow(id, type) {
         // The Locate section and the reduced views' sentence (js/locate.js) say nothing of no device.
         if (typeof renderLocate === 'function') renderLocate(null);
         if (typeof renderHistoryFields === 'function') renderHistoryFields(null);
+        // Nor do a set's rows in the Diagnostics tab (js/diagnostics.js, D471).
+        renderDevicesDiagnostics(null);
         renderCanvasOnly(); return;
     }
     nPane.classList.add('hidden'); pPane.classList.remove('hidden'); showNetworkOverview(false);
@@ -3605,9 +3604,11 @@ function selectNow(id, type) {
         };
         wayOut();
     }
-    // The device's diagnosis after the drawing, from the drawing's own.
+    // The device's diagnosis after the drawing, from the drawing's own. A
+    // cable or a note: the Diagnostics tab says to select a device, rather
+    // than keep the last device's checks or a set's rows (D471).
     const drawn = renderCanvasOnly();
-    if (type === 'node') refreshSelectedNodeDiagnostics(drawnDiag(drawn));
+    refreshSelectedNodeDiagnostics(type === 'node' ? drawnDiag(drawn) : undefined);
 }
 
 // ---- Phone keyboards (Mobile review M19) ----

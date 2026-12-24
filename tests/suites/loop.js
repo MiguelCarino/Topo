@@ -272,6 +272,8 @@ window.addEventListener('load', async () => {
     ok('4.8 chained end to end', (await TopoMerge.verifyLog(state.log)) === -1);
     ok('4.9 the merge log says three-way', lastLog(K).mode === 'three-way');
     renderCanvasOnly();
+    // The whole list: the Problems tab follows a selection made elsewhere (D471).
+    TopoScope.showAll();
     TI.openIncidentsView();
     rowsTab = [...el('incidentList').querySelectorAll('.inc-row')];
     ok('4.10 the Problems tab: Visited, the visit, its notes and what changed', rowsTab.length === 1 && rowsTab[0].querySelector('.pm-status').textContent === 'Visited'

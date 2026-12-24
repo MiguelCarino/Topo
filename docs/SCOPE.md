@@ -5237,6 +5237,36 @@ records.
   is used. Its open questions (the freeze, the section's name and default,
   the trial site) are in the plan.
 
+- **D469. A Monitoring Lab, and answer checks that say what is wrong
+  (2026-12-24).** Answer checks worked, but nothing showed them: no sample
+  had one, a failure read as the app's raw code ("rejected 1/1/7",
+  "bad-reply"), and a check that could never run (a DNS check with no name,
+  a TCP check with no port, an address the device does not have, a device
+  with no address) said nothing, the third quietly asking the device's first
+  address instead. Now: the **Monitoring Lab**, a full-only Examples card
+  just before the Full Showcase, has one device for each of the 15 kinds on
+  documentation addresses (TEST-NET-1, -2 and -3), so every check fails
+  when monitored and every reason shows, four checks wrong on purpose, and
+  three watched addresses through its router; the full Imaging Centre,
+  Retail POS, Hospital and Full Showcase carry a few checks where they
+  belong. Every sample check and watched address has an id of its own and
+  is Record only, so a sample monitored by mistake raises no issue and no
+  alarm; the simple samples have none. Every code the app can send
+  (desktop/src-tauri/src/checks.rs, checks_more.rs) reads as a sentence in
+  the page's language, and a code the page does not know yet is shown as
+  sent. The four that can never run are warned on the check's card, not
+  raised as findings: a check is the monitor's business, and every sample
+  must still open with no finding. A certificate that has ended or ends
+  within 14 days gets a warning line on the card, from the end date the app
+  already reads. `has:check` (`checks`, `monitored`) and `has:watch`
+  (`watched`) join the search, and the Table a read-only Checks column
+  ("2 · DICOM, HTTPS"). Left out on purpose: an expected HTTP status (any
+  answer below 500 still counts as answering) and real certificate
+  validation in Rust (the app still reads the end date of any certificate,
+  trusted or not); both would change what the app asks and need their own
+  decision. Check now's line ("From this PC: no answer (timeout)") keeps
+  the raw code for now.
+
 - **D470. Which devices are monitored, on the map (2026-12-24).** Amends
   D380. Until now a device's checks showed on the map only where its state
   did (the desktop app monitoring this network, a server's site monitors, a
@@ -5263,6 +5293,35 @@ records.
   only, as the dot is: exports, copies, printing and reports carry neither.
   The redraw still happens only when a mark changes (the dots' signature
   now holds the ring too). Suites `monitoredmark`, `monitoredmarkland`.
+
+- **D471. Every tab follows the selection (2026-12-24).** The owner asked:
+  "whenever selecting a node, each tab should show the information related
+  to such node or nodes." Until now only Configuration and Diagnostics did;
+  the panels about the whole network (Subnets, Groups, Wi-Fi, Providers,
+  Watched, Findings, Problems) always listed everything, and a device or
+  cable picked on the map while one of them was up turned it to
+  Configuration (docs/ui-workflow-review.md, "Where a selection came
+  from"), while a group's frame and a Shift-click did not. Now each of
+  those panels narrows to what concerns the selection (one or several
+  devices, a cable, a group's frame) under one line, "Showing 2 of 9 for
+  Router-1" or "Nothing here for Router-1", with Show all, which keeps the
+  whole list until the selection changes; Diagnostics lists several
+  selected devices, a row each with its worst level. A pick on the map no
+  longer changes the tab, whatever was picked, which also ends the
+  inconsistency. This replaces the review's item 3 for the map, and keeps
+  its reason for the panels: a selection made from a line inside a panel
+  keeps the list that panel was showing, so nothing moves under the
+  pointer, until the selection changes again or the panel is left; the
+  other panels follow that selection, since the pointer is not on them. A
+  selection made elsewhere (the map, the table, a search, the keyboard)
+  narrows every panel. A cable stands for its two ends where a panel is
+  about devices (Subnets, Groups, Watched, Problems) and for itself where
+  records name cables (Wi-Fi, Providers, Findings). Show all applies to
+  every panel at once, since the scope is the selection's, not a tab's.
+  Only the panel on screen is drawn again on a selection, and Findings,
+  whose count is on its tab; the others catch up when shown, as they
+  always did, and Show all draws every panel again. js/tabscope.js; FEATURES.md, "Every
+  tab follows the selection"; tests/suites/tabselection.js.
 
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A

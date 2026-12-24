@@ -3349,12 +3349,17 @@ function showLibraryTab(name) {
 }
 document.querySelectorAll('.lib-tab').forEach((t) => { t.onclick = () => showLibraryTab(t.dataset.tab); });
 
-// The selection panel splits into Configuration (primary) and Diagnostics tabs.
-// Purely presentational — it flips which panel shows; the panes inside keep their
-// own selected/empty states, so no render logic needs to know which tab is up.
+// The rail's tabs: Configuration and Diagnostics about the selection, the
+// rest about the whole network. It flips which panel shows and draws the one
+// coming up, which may have been left out of date while hidden. Every panel
+// follows the selection (D471): Diagnostics lists several selected devices,
+// and the whole-network ones narrow to what concerns it, with Show all
+// (js/tabscope.js); a pick on the map no longer changes the tab.
 function showConfigTab(name) {
     document.querySelectorAll('.cfg-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.cfgtab === name)));
     document.querySelectorAll('.cfg-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `cfgPanel-${name}`));
+    if (window.TopoScope) TopoScope.shown(name);   // a panel left lets go of the list a pick inside it kept
+    if (name === 'diagnostics' && state.selection.size > 1) refreshSelectedNodeDiagnostics();   // several devices, a row each (js/diagnostics.js)
     // The Subnets tab is only kept up to date while it shows (js/networks.js).
     if (name === 'networks') renderNetworksPanel(true);
     if (name === 'groups') renderGroupsPanel(true);   // and the Groups tab (js/groups.js)

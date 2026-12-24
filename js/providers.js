@@ -68,9 +68,33 @@ function renderProvidersPanel(force) {
         : d.field ? `[data-field="${CSS.escape(d.field)}"][data-pv="${CSS.escape(d.pv)}"]` : null) : null;
     const list = pvEl('providerList');
     const all = state.providers || [];
-    list.innerHTML = all.length ? withLookupPass(() => all.map(providerCardHtml).join('')) + providerMorePresetsHtml(all) : providerEmptyHtml();
+    // With a selection (js/tabscope.js, D471): who answers for the selected
+    // devices (named on them, or through a host or a group round them) and
+    // cables, each card saying for which and how.
+    const sc = TopoScope.current('providers');
+    const why = sc ? withLookupPass(() => providerReasons(sc)) : null;
+    const shown = sc ? all.filter((p) => why.has(p.id)) : all;
+    TopoScope.bar('providers', list, sc, shown.length, all.length);
+    list.innerHTML = shown.length ? withLookupPass(() => shown.map((p) => providerCardHtml(p, why && why.get(p.id))).join('')) + (sc ? '' : providerMorePresetsHtml(all))
+        : sc && all.length ? '' : providerEmptyHtml();
     phoneFields(list);   // the phone's country pick (js/phone.js)
     if (refocus) { const again = panel.querySelector(refocus); if (again) again.focus(); }
+}
+
+// For the selection: provider id -> what of it they answer for, each as it
+// reads on the card: "Router-1", "VM-3 (through Host-1)", "Server (through
+// Rack 3)", "A ↔ B" for a cable.
+function providerReasons(sc) {
+    const out = new Map();
+    const add = (id, text) => { if (!out.has(id)) out.set(id, []); if (!out.get(id).includes(text)) out.get(id).push(text); };
+    sc.nodes.forEach((n) => nodeProviders(n).forEach((r) => {
+        const via = r.via === 'group' ? groupLabel(r.from) : r.via === 'host' ? locPlainName(r.from) : '';
+        add(r.provider.id, via ? `${locPlainName(n)} (${t('through {name}', { name: via })})` : locPlainName(n));
+    }));
+    sc.links.forEach((l) => linkProviders(l).forEach((p) => {
+        add(p.id, `${locPlainName(getNode(l.source)) || l.source} ↔ ${locPlainName(getNode(l.target)) || l.target}`);
+    }));
+    return out;
 }
 
 function providerEmptyHtml() {
@@ -88,7 +112,8 @@ function providerMorePresetsHtml(all) {
         </div>` : '';
 }
 
-function providerCardHtml(p) {
+// why: for the selection, what of it they answer for (providerReasons).
+function providerCardHtml(p, why = null) {
     const id = escapeHtml(p.id);
     const open = _pvEditOpen.has(p.id);
     const c = providerCovers(p.id);
@@ -119,6 +144,8 @@ function providerCardHtml(p) {
         ${p.hours ? `<div class="net-line">${escapeHtml(p.hours)}</div>` : ''}
         ${p.account ? `<div class="net-line mono">${escapeHtml(p.account)}</div>` : ''}
         <div class="net-line${covers ? '' : ' net-muted'}">${escapeHtml(covers ? t('Responsible for {what}', { what: covers }) : t('Not responsible for anything on the map yet.'))}</div>
+        ${why && why.length ? `<div class="net-line scope-why">${escapeHtml(t('For {names}', { names: why.length > 4
+            ? t('{names} and {n} more', { names: why.slice(0, 4).join(', '), n: why.length - 4 }) : why.join(', ') }))}</div>` : ''}
         <div class="net-actions">
             ${window.TopoWhatIf && TopoWhatIf.providerAskable(p) ? `<button type="button" class="link-btn" data-act="whatif" data-pv="${id}"
                 title="${escapeHtml(t('What would stop on the map if they stopped'))}">${escapeHtml(t('What if this fails?'))}</button>` : ''}

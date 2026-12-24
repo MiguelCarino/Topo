@@ -505,6 +505,84 @@ const templatesData = {
             { id: 'cl10', source: 'c5', target: 'c11', sourceIface: 'p2', targetIface: 'i1' }, { id: 'cl11', source: 'c5', target: 'c12', sourceIface: 'p3', targetIface: 'i1' }, { id: 'cl12', source: 'c5', target: 'c13', sourceIface: 'p4', targetIface: 'i1' }, { id: 'cl13', source: 'c5', target: 'c14', sourceIface: 'p5', targetIface: 'i1' }, { id: 'cl14', source: 'c5', target: 'c15', sourceIface: 'p6', targetIface: 'i1' }
         ]
     },
+    // The Monitoring Lab (docs/SCOPE.md D469): one device for each of the 15
+    // answer checks, each on a documentation address (TEST-NET-1, -2 and -3,
+    // RFC 5737), so a PC that monitors it sees every check fail and every
+    // reason said. Every device is Record only, so it raises no issue and no
+    // alarm. Four checks are wrong on purpose, to show the warnings a check
+    // card gives one that can never run: a DNS check with no name, a TCP
+    // check with no port, a ping on an address the device does not have, and
+    // a sensor with no address at all. Its watched addresses (a ping, a DNS
+    // question and HTTPS, reached through the router) are in SAMPLE_EXTRAS.
+    // It opens with no finding: the checks are the monitor's business.
+    checksLab: {
+        netNames: { '192.0.2.0/24': { name: 'Servers' }, '198.51.100.0/24': { name: 'Clinical' }, '203.0.113.0/24': { name: 'Mail' } },
+        nodes: [
+            { id: 'cl_net', type: 'cloud', name: 'Internet', x: 600, y: 40, interfaces: [{ id: 'i1', name: 'eth0', ip: '' }] },
+            { id: 'cl_rtr', type: 'router', name: 'Lab Router', x: 600, y: 170, gw: '0.0.0.0', notes: 'Every check here asks a documentation address (TEST-NET), so none ever answers: each shows how a failure reads.',
+              interfaces: [{ id: 'i1', name: 'wan0', ip: '' }, { id: 'i2', name: 'eth1', ip: '192.0.2.1/24' }, { id: 'i3', name: 'eth2', ip: '198.51.100.1/24' }, { id: 'i4', name: 'eth3', ip: '203.0.113.1/24' }] },
+            { id: 'cl_sws', type: 'switch', name: 'Servers SW', x: 200, y: 300, portCount: 16, interfaces: [] },
+            { id: 'cl_swc', type: 'switch', name: 'Clinical SW', x: 600, y: 300, portCount: 16, interfaces: [] },
+            { id: 'cl_swm', type: 'switch', name: 'Mail SW', x: 1000, y: 300, portCount: 16, interfaces: [] },
+            // --- Servers (192.0.2.0/24) ---
+            { id: 'cl_ping', type: 'pc', name: 'Front Desk PC (Ping)', x: 80, y: 440, gw: '192.0.2.1', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '192.0.2.20/24' }],
+              checks: [{ id: 'ck_ping', proto: 'ping' }] },
+            { id: 'cl_tcp', type: 'server', name: 'SSH Host (TCP)', x: 200, y: 440, gw: '192.0.2.1', ports: '22', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '192.0.2.22/24' }],
+              checks: [{ id: 'ck_tcp', proto: 'tcp', port: 22 }, { id: 'ck_tcp_noport', proto: 'tcp' }] },
+            { id: 'cl_http', type: 'server', name: 'Intranet (HTTP)', x: 320, y: 440, gw: '192.0.2.1', ports: '80', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '192.0.2.80/24' }],
+              checks: [{ id: 'ck_http', proto: 'http', path: '/status' }, { id: 'ck_http_otherip', proto: 'ping', ip: '192.0.2.180' }] },
+            { id: 'cl_https', type: 'server', name: 'Web Portal (HTTPS)', x: 80, y: 580, gw: '192.0.2.1', ports: '443', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '192.0.2.43/24' }],
+              checks: [{ id: 'ck_https', proto: 'https' }] },
+            { id: 'cl_dns', type: 'server', name: 'DNS Server', x: 200, y: 580, gw: '192.0.2.1', ports: '53', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '192.0.2.53/24' }],
+              checks: [{ id: 'ck_dns', proto: 'dns', name: 'intranet.example' }, { id: 'ck_dns_noname', proto: 'dns' }] },
+            { id: 'cl_tls', type: 'server', name: 'Directory (LDAPS, TLS)', x: 320, y: 580, gw: '192.0.2.1', ports: '636', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '192.0.2.36/24' }],
+              checks: [{ id: 'ck_tls', proto: 'tls', port: 636 }] },
+            // --- Clinical (198.51.100.0/24) ---
+            { id: 'cl_dicom', type: 'server', name: 'PACS (DICOM)', x: 480, y: 440, gw: '198.51.100.1', ports: '104', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '198.51.100.10/24' }],
+              checks: [{ id: 'ck_dicom', proto: 'dicom', calledAe: 'PACS', callingAe: 'TOPO' }] },
+            { id: 'cl_mllp', type: 'server', name: 'HL7 Engine (MLLP)', x: 600, y: 440, gw: '198.51.100.1', ports: '2575', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '198.51.100.25/24' }],
+              checks: [{ id: 'ck_mllp', proto: 'mllp' }] },
+            { id: 'cl_ntp', type: 'server', name: 'Time Server (NTP)', x: 720, y: 440, gw: '198.51.100.1', ports: '123', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '198.51.100.123/24' }],
+              checks: [{ id: 'ck_ntp', proto: 'ntp' }] },
+            { id: 'cl_rtsp', type: 'camera', name: 'Camera (RTSP)', x: 480, y: 580, gw: '198.51.100.1', ports: '554', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '198.51.100.54/24' }],
+              checks: [{ id: 'ck_rtsp', proto: 'rtsp', path: '/stream1' }] },
+            { id: 'cl_sip', type: 'voip', name: 'Phone System (SIP)', x: 600, y: 580, gw: '198.51.100.1', ports: '5060', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '198.51.100.60/24' }],
+              checks: [{ id: 'ck_sip', proto: 'sip' }] },
+            { id: 'cl_ipp', type: 'printer', name: 'Printer (IPP)', x: 720, y: 580, gw: '198.51.100.1', ports: '631', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '198.51.100.31/24' }],
+              checks: [{ id: 'ck_ipp', proto: 'ipp' }] },
+            // --- Mail (203.0.113.0/24) ---
+            { id: 'cl_smtp', type: 'server', name: 'Mail Relay (SMTP)', x: 880, y: 440, gw: '203.0.113.1', ports: '25', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '203.0.113.25/24' }],
+              checks: [{ id: 'ck_smtp', proto: 'smtp', starttls: true }] },
+            { id: 'cl_imap', type: 'server', name: 'Mail Store (IMAP)', x: 1000, y: 440, gw: '203.0.113.1', ports: '993', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '203.0.113.143/24' }],
+              checks: [{ id: 'ck_imap', proto: 'imap', tls: 'implicit' }] },
+            { id: 'cl_pop', type: 'server', name: 'Mail Store (POP)', x: 1120, y: 440, gw: '203.0.113.1', ports: '110', outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '203.0.113.110/24' }],
+              checks: [{ id: 'ck_pop', proto: 'pop', tls: 'starttls' }] },
+            { id: 'cl_noaddr', type: 'iot', name: 'Sensor (no address)', x: 1000, y: 580, outage: 'record', interfaces: [{ id: 'i1', name: 'eth0', ip: '' }],
+              checks: [{ id: 'ck_noaddr', proto: 'ping' }] }
+        ],
+        links: [
+            { id: 'cll1', source: 'cl_net', target: 'cl_rtr', sourceIface: 'i1', targetIface: 'i1' },
+            { id: 'cll2', source: 'cl_rtr', target: 'cl_sws', sourceIface: 'i2', targetIface: 'p1' },
+            { id: 'cll3', source: 'cl_rtr', target: 'cl_swc', sourceIface: 'i3', targetIface: 'p1' },
+            { id: 'cll4', source: 'cl_rtr', target: 'cl_swm', sourceIface: 'i4', targetIface: 'p1' },
+            { id: 'cll5', source: 'cl_sws', target: 'cl_ping', sourceIface: 'p2', targetIface: 'i1' },
+            { id: 'cll6', source: 'cl_sws', target: 'cl_tcp', sourceIface: 'p3', targetIface: 'i1' },
+            { id: 'cll7', source: 'cl_sws', target: 'cl_http', sourceIface: 'p4', targetIface: 'i1' },
+            { id: 'cll8', source: 'cl_sws', target: 'cl_https', sourceIface: 'p5', targetIface: 'i1' },
+            { id: 'cll9', source: 'cl_sws', target: 'cl_dns', sourceIface: 'p6', targetIface: 'i1' },
+            { id: 'cll10', source: 'cl_sws', target: 'cl_tls', sourceIface: 'p7', targetIface: 'i1' },
+            { id: 'cll11', source: 'cl_swc', target: 'cl_dicom', sourceIface: 'p2', targetIface: 'i1' },
+            { id: 'cll12', source: 'cl_swc', target: 'cl_mllp', sourceIface: 'p3', targetIface: 'i1' },
+            { id: 'cll13', source: 'cl_swc', target: 'cl_ntp', sourceIface: 'p4', targetIface: 'i1' },
+            { id: 'cll14', source: 'cl_swc', target: 'cl_rtsp', sourceIface: 'p5', targetIface: 'i1' },
+            { id: 'cll15', source: 'cl_swc', target: 'cl_sip', sourceIface: 'p6', targetIface: 'i1' },
+            { id: 'cll16', source: 'cl_swc', target: 'cl_ipp', sourceIface: 'p7', targetIface: 'i1' },
+            { id: 'cll17', source: 'cl_swm', target: 'cl_smtp', sourceIface: 'p2', targetIface: 'i1' },
+            { id: 'cll18', source: 'cl_swm', target: 'cl_imap', sourceIface: 'p3', targetIface: 'i1' },
+            { id: 'cll19', source: 'cl_swm', target: 'cl_pop', sourceIface: 'p4', targetIface: 'i1' },
+            { id: 'cll20', source: 'cl_swm', target: 'cl_noaddr', sourceIface: 'p5', targetIface: 'i1' }
+        ]
+    },
     // A real mixed-use building — hospital, studio, office and call-center
     // tenants on-site, plus a branch office and a home both linked back over
     // VPN. Exercises every node type, NAT, and the VPN overlay — and the
@@ -1151,9 +1229,13 @@ const SAMPLE_EXTRAS = {
             hp1: { providers: ['pv_isp'] },
             hp2: { providers: ['pv_isp', 'pv_it'], inService: '2024-04', serviced: '2026-04', serviceEvery: 36 },
             hp3: { providers: ['pv_it'], inService: '2024-04' },
-            hp5: { providers: ['pv_it'], assetTag: 'HSP-0105', inService: '2024-08', serviced: '2026-08', serviceEvery: 36 },
-            hp9: { providers: ['pv_med'], serial: 'PX-7781-A', inService: '2022-03', serviced: '2026-03', serviceEvery: 36 },
-            hp10: { providers: ['pv_med'], serial: 'MR-1.5T-20811', inService: '2021-10', serviced: '2026-06', serviceEvery: 36 }
+            // The EHR's HL7 listener: a connect only, nothing is sent.
+            hp5: { providers: ['pv_it'], assetTag: 'HSP-0105', inService: '2024-08', serviced: '2026-08', serviceEvery: 36,
+                outage: 'record', checks: [{ id: 'ck_ehr_mllp', proto: 'mllp' }] },
+            hp9: { providers: ['pv_med'], serial: 'PX-7781-A', inService: '2022-03', serviced: '2026-03', serviceEvery: 36,
+                outage: 'record', checks: [{ id: 'ck_pacs_dicom', proto: 'dicom', calledAe: 'PACS_ARCHIVE', callingAe: 'TOPO' }] },
+            hp10: { providers: ['pv_med'], serial: 'MR-1.5T-20811', inService: '2021-10', serviced: '2026-06', serviceEvery: 36,
+                outage: 'record', checks: [{ id: 'ck_mri_dicom', proto: 'dicom', calledAe: 'MRI', callingAe: 'TOPO' }] }
         },
         links: [['hp1', 'hp2', 'pv_isp']]
     },
@@ -1185,9 +1267,11 @@ const SAMPLE_EXTRAS = {
             r1: { providers: ['pv_isp'] },
             r5: { providers: ['pv_pos'], assetTag: 'POS-01', inService: '2025-03' },
             r6: { providers: ['pv_pos'], assetTag: 'POS-02', inService: '2025-03' },
-            r7: { providers: ['pv_pos'], inService: '2025-03' },
+            // The receipt printer's raw print port, and the NVR's web page.
+            r7: { providers: ['pv_pos'], inService: '2025-03', outage: 'record', checks: [{ id: 'ck_rcpt_tcp', proto: 'tcp', port: 9100 }] },
             r8: { providers: ['pv_sec'], inService: '2024-10' },
-            r9: { providers: ['pv_sec'], serial: 'NVR-16-4410', inService: '2024-10', serviced: '2026-04', serviceEvery: 36 },
+            r9: { providers: ['pv_sec'], serial: 'NVR-16-4410', inService: '2024-10', serviced: '2026-04', serviceEvery: 36,
+                outage: 'record', checks: [{ id: 'ck_nvr_https', proto: 'https' }] },
             r10: { providers: ['pv_sec'], inService: '2024-10' },
             r11: { providers: ['pv_sec'], inService: '2024-10' }
         },
@@ -1205,11 +1289,14 @@ const SAMPLE_EXTRAS = {
             i_net: { providers: ['pv_isp'] },
             i_vpn: { providers: ['pv_tele'] },
             i_rad: { providers: ['pv_tele'] },
-            i_ct: { serial: 'CT-128-50731', inService: '2022-05', serviced: '2026-05', serviceEvery: 36 },
+            i_ct: { serial: 'CT-128-50731', inService: '2022-05', serviced: '2026-05', serviceEvery: 36,
+                outage: 'record', checks: [{ id: 'ck_ct_dicom', proto: 'dicom', calledAe: 'CT128', callingAe: 'TOPO' }] },
             i_mr: { serial: 'MR-3T-11902', inService: '2021-11', serviced: '2026-06', serviceEvery: 36 },
             i_us: { inService: '2024-01', serviced: '2026-01', serviceEvery: 36 },
             i_cr: { inService: '2023-08', serviced: '2026-02', serviceEvery: 36 },
-            i_pacs: { inService: '2024-03', serviced: '2026-03', serviceEvery: 36 },
+            // The PACS: DICOM C-ECHO, and its web viewer on 443.
+            i_pacs: { inService: '2024-03', serviced: '2026-03', serviceEvery: 36,
+                outage: 'record', checks: [{ id: 'ck_pacs_dicom', proto: 'dicom', calledAe: 'PACS', callingAe: 'TOPO' }, { id: 'ck_pacs_web', proto: 'https' }] },
             i_vna: { inService: '2024-03' }
         },
         links: [['i_net', 'i_rtr', 'pv_isp']]
@@ -1303,6 +1390,18 @@ const SAMPLE_EXTRAS = {
         },
         links: [['v_sat', 'v_mdm', 'pv_sat']]
     },
+    // The lab's watched addresses (D469): reached through its router, on
+    // TEST-NET, Record only as every new one is.
+    checksLab: {
+        providers: [{ id: 'pv_isp', name: 'Fibra Norte', service: 'internet', phone: '+52 55 5555 0101', email: 'negocios@fibranorte.example', hours: '24/7' }],
+        nodes: { cl_net: { providers: ['pv_isp'] }, cl_rtr: { providers: ['pv_isp'], inService: '2025-06' } },
+        links: [['cl_net', 'cl_rtr', 'pv_isp']],
+        watch: [
+            { id: 'wa_lab_gw', name: 'Upstream gateway', address: '192.0.2.254', via: 'cl_rtr', checks: [{ id: 'ck_w_ping', proto: 'ping' }] },
+            { id: 'wa_lab_dns', name: 'Outside resolver', address: '198.51.100.53', via: 'cl_rtr', checks: [{ id: 'ck_w_dns', proto: 'dns', name: 'example.com' }] },
+            { id: 'wa_lab_web', name: 'Supplier portal', address: '203.0.113.200', via: 'cl_rtr', checks: [{ id: 'ck_w_https', proto: 'https' }] }
+        ]
+    },
     showcase: {
         providers: [
             { id: 'pv_isp', name: 'Backbone Uno', service: 'internet', phone: '+1 555 0100 200', email: 'noc@backbone-uno.example', account: 'BU-ENT-7710', hours: '24/7 NOC' },
@@ -1312,8 +1411,13 @@ const SAMPLE_EXTRAS = {
         groups: { g_branch: { providers: ['pv_it'] } },
         nodes: {
             net: { providers: ['pv_isp'] },
-            pbx: { providers: ['pv_voip'], inService: '2024-09', serviced: '2026-03', serviceEvery: 36 },
-            fw: { inService: '2024-09', serviced: '2026-03', serviceEvery: 36 }
+            pbx: { providers: ['pv_voip'], inService: '2024-09', serviced: '2026-03', serviceEvery: 36, outage: 'record', checks: [{ id: 'ck_pbx_sip', proto: 'sip' }] },
+            fw: { inService: '2024-09', serviced: '2026-03', serviceEvery: 36 },
+            pacs: { outage: 'record', checks: [{ id: 'ck_pacs_dicom', proto: 'dicom', calledAe: 'PACS', callingAe: 'TOPO' }] },
+            dcm: { outage: 'record', checks: [{ id: 'ck_ct_dicom', proto: 'dicom', calledAe: 'CT64', callingAe: 'TOPO' }] },
+            as: { outage: 'record', checks: [{ id: 'ck_as_https', proto: 'https' }, { id: 'ck_as_ping', proto: 'ping' }] },
+            nas: { outage: 'record', checks: [{ id: 'ck_nas_smb', proto: 'tcp', port: 445 }] },
+            wcam: { outage: 'record', checks: [{ id: 'ck_wcam_rtsp', proto: 'rtsp' }] }
         }
     }
 };
@@ -1346,6 +1450,12 @@ function applySampleExtras(doc, extra, key) {
         const l = doc.links.find((x) => (x.source === a && x.target === b) || (x.source === b && x.target === a)) || miss('cable', `${a}–${b}`);
         l.providers = [pv];
     });
+    // Watched addresses (doc.watch, D469), each reached through a device
+    // the sample has.
+    if (extra.watch) {
+        extra.watch.forEach((w) => { if (w.via && !doc.nodes.some((x) => x.id === w.via)) miss('device', w.via); });
+        doc.watch = normalizeWatch(extra.watch, { nodes: doc.nodes, groups: doc.groups || [], providers: doc.providers });
+    }
     return doc;
 }
 Object.keys(SAMPLE_EXTRAS).forEach((key) => { if (templatesData[key]) applySampleExtras(templatesData[key], SAMPLE_EXTRAS[key], key); });
@@ -1474,6 +1584,7 @@ const TEMPLATE_META = [
     { key: 'offlineBalanced', icon: '🔋', name: 'Offline · Balanced', blurb: 'Second site over VPN, LTE failover — the recommended tier', example: true },
     { key: 'offlineExtended', icon: '🛰️', name: 'Offline · Extended', blurb: 'Third site, satellite path and a GPU node', example: true },
     { key: 'zbf',        icon: '🧱', name: 'Zone-based Firewall', blurb: 'INSIDE and OUTSIDE security zones on a Cisco router', example: true },
+    { key: 'checksLab',  icon: '📡', name: 'Monitoring Lab',  blurb: 'All 15 answer checks, on addresses that never answer', example: true },
     { key: 'showcase',   icon: '🧩', name: 'Full Showcase',   blurb: 'Every node type, medium and feature at once', last: true },
 ];
 

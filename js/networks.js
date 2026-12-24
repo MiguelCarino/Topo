@@ -48,18 +48,32 @@ function renderNetworksPanel(force) {
     zones.checked = state.settings.subnetZones !== false;
 
     const list = document.getElementById('networkList');
-    const nets = state.networks.slice().sort((a, b) => compareCidr(a.cidr, b.cidr));
+    const all = state.networks.slice().sort((a, b) => compareCidr(a.cidr, b.cidr));
+    const allUndeclared = undeclaredSubnets();
+    // With a selection (js/tabscope.js, D471): the subnets of the selected
+    // devices' addresses (a cable's two ends'), each saying how many of
+    // them are on it when there are several.
+    const sc = TopoScope.current('networks');
+    const picked = sc ? new Map() : null;
+    const nets = sc ? withLookupPass(() => all.filter((net) => {
+        const n = networkMembers(net, sc.devices).length;
+        if (n) picked.set(net.id, n);
+        return n > 0;
+    })) : all;
+    const undeclared = sc ? allUndeclared.filter((u) => u.nodeIds.some((id) => sc.deviceIds.has(id))) : allUndeclared;
+    TopoScope.bar('networks', list, sc, nets.length + undeclared.length, all.length + allUndeclared.length);
     // One lookup pass for the whole tab: every card asks who is on it.
-    list.innerHTML = nets.length ? withLookupPass(() => nets.map(networkCardHtml).join(''))
+    const many = sc && sc.devices.length > 1;
+    list.innerHTML = nets.length ? withLookupPass(() => nets.map((net) => networkCardHtml(net, many ? picked.get(net.id) : 0)).join(''))
+        : sc && all.length ? ''
         : `<p class="rail-note">${escapeHtml(t('No subnets declared yet. Give a device an address, or add one with + Subnet.'))}</p>`;
 
-    const undeclared = undeclaredSubnets();
     const box = document.getElementById('undeclaredBox');
     box.classList.toggle('hidden', !undeclared.length);
     box.innerHTML = undeclared.length ? `
         <div class="prop-headrow">
             <h3 class="rail-sub">${escapeHtml(t('In use, not declared'))}</h3>
-            ${undeclared.length > 1 ? `<button type="button" class="link-btn" data-act="declare-all" data-net="">${escapeHtml(t('Declare all'))}</button>` : ''}
+            ${undeclared.length > 1 && !sc ? `<button type="button" class="link-btn" data-act="declare-all" data-net="">${escapeHtml(t('Declare all'))}</button>` : ''}
         </div>
         <p class="rail-note">${escapeHtml(t('Declare one to give it a name, a gateway its devices inherit, and a zone.'))}</p>
         ${undeclared.map((u) => `<div class="net-undecl-row">
@@ -80,7 +94,9 @@ function compareCidr(a, b) {
     return x < y ? -1 : x > y ? 1 : pa.prefix - pb.prefix;
 }
 
-function networkCardHtml(net) {
+// picked: how many of the selected devices are on it, said on the card
+// while several are selected (js/tabscope.js); 0 says nothing.
+function networkCardHtml(net, picked = 0) {
     const st = networkStats(net);
     const id = escapeHtml(net.id);
     const open = _netEditOpen.has(net.id);
@@ -105,6 +121,7 @@ function networkCardHtml(net) {
     return `<article class="net-card" data-net="${id}">
         <div class="net-head">
             <span class="net-cidr mono">${escapeHtml(net.cidr)}</span>
+            ${picked ? `<span class="chip-tag scope-count">${escapeHtml(t('{n} selected', { n: picked }))}</span>` : ''}
             ${Number.isInteger(net.vlan) ? `<span class="chip-tag">VLAN ${net.vlan}</span>` : ''}
         </div>
         ${name || !isBlank(net.purpose) ? `<div class="net-name">${escapeHtml(name)}${!isBlank(net.purpose) ? ` <span class="net-muted">· ${escapeHtml(net.purpose.trim())}</span>` : ''}</div>` : ''}

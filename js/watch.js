@@ -52,7 +52,13 @@ function render(force) {
     // A page with no desktop app behind it says who runs the checks (D427).
     const only = el('watchAppOnly');
     if (only) only.hidden = TC().hasHost();
-    list.innerHTML = all.length ? all.map((w) => rowHtml(w, ro)).join('')
+    // With a selection (js/tabscope.js, D471): the addresses reached through
+    // a selected device (a cable's two ends).
+    const sc = TopoScope.current('watch');
+    const shown = sc ? all.filter((w) => w.via && sc.deviceIds.has(w.via)) : all;
+    TopoScope.bar('watch', list, sc, shown.length, all.length);
+    list.innerHTML = shown.length ? shown.map((w) => rowHtml(w, ro)).join('')
+        : sc && all.length ? ''
         : `<p class="rail-none">${escapeHtml(t('No watched addresses. Add one to check an address that is not on the map: the internet provider\'s gateway, a public resolver, a cloud service.'))}</p>`;
 }
 const pingLinkOf = (address) => `https://ping.carino.systems/#host=${encodeURIComponent(String(address || ''))}`;

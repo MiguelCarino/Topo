@@ -177,7 +177,9 @@ window.addEventListener('load', () => { setTimeout(() => {
     // Every template, a vendor and a model on each device (some only one),
     // back through a blank map whole.
     const blank = () => replaceDocument({ v: DOC_VERSION, nodes: [], links: [] }, { origin: 'file' });
-    const devSig = () => state.nodes.map((n) => { const o = serializeNode(n); if (o.group) o.group = groupPathOf(n); return JSON.stringify(o); }).sort().join('\n');
+    // Without the answer checks and what an outage does, which are not in
+    // the spreadsheet (D229) and which some samples carry (D469).
+    const devSig = () => state.nodes.map((n) => { const o = serializeNode(n); if (o.group) o.group = groupPathOf(n); delete o.checks; delete o.target; delete o.outage; return JSON.stringify(o); }).sort().join('\n');
     const lost = [];
     Object.keys(templatesData).forEach((k) => {
       loadDocState(cloneData(templatesData[k])); autoBindLinks();

@@ -195,7 +195,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('the cables are themselves again', state.links.every((l) => !!el(`ui-link-${l.id}`)) && edges().length === 0);
     stored = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || '{}');
     ok('a document with nothing collapsed is forgotten', !stored['doc-A'], json(stored));
-    showConfigTab('groups'); renderGroupsPanel(true);
+    // 'out' is selected from here, not from the tab: the tab narrows to its
+    // groups (D471), and Show all brings the rack's card back.
+    showConfigTab('groups'); TopoScope.showAll(); renderGroupsPanel(true);
     el('groupList').querySelector('[data-act="collapse"][data-grp="rk"]').click();
     ok('the Groups tab collapses it', isGroupCollapsed('rk') && !!block('rk'));
 

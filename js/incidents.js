@@ -1442,7 +1442,12 @@ function renderIncidentsPanel() {
         // asked for goes through askPrompt).
         const list = incEl('incidentList');
         list.textContent = '';
-        incidentsNewestFirst(all).forEach((inc) => list.appendChild(incidentRowEl(inc)));
+        // With a selection (js/tabscope.js, D471): the reports about a
+        // selected device (a cable's two ends).
+        const sc = TopoScope.current('incidents');
+        const shown = sc ? all.filter((inc) => (inc.nodeIds || []).some((id) => sc.deviceIds.has(id))) : all;
+        TopoScope.bar('incidents', incEl('incidentsSummary'), sc, shown.length, all.length);
+        incidentsNewestFirst(shown).forEach((inc) => list.appendChild(incidentRowEl(inc)));
         incEl('incidentsEmpty').classList.toggle('hidden', !!all.length || !!waiting);
         incEl('incidentsSummary').textContent = all.length ? t('{open} open of {n}.', { open: live.length, n: all.length }) : '';
     }

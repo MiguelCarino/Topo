@@ -232,7 +232,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // ---- 8. The words in five locales ----
     const keys = ['No history is kept for this network.', 'Also held by removed device {name} until {date}.',
       'Other removed devices that held it: {n}.', 'Search for the devices that had this',
-      "Plain words match any field. Narrow with name:, type:, ip: (an address or a network such as 10.0.0.0/24), mac:, vendor:, model:, fw:, vlan:, switch:, has:finding and was: (what a device had before, from this browser's history). Put - in front of a word to leave it out. Enter frames the matches on the map."];
+      "Plain words match any field. Narrow with name:, type:, ip: (an address or a network such as 10.0.0.0/24), mac:, vendor:, model:, fw:, vlan:, switch:, has:finding, has:check and was: (what a device had before, from this browser's history). Put - in front of a word to leave it out. Enter frames the matches on the map."];
     const { MESSAGES } = window.CarinoI18N;
     ['es', 'pt-BR', 'ja', 'ru'].forEach((loc) => {
       const miss = keys.filter((k) => !MESSAGES[loc][k] || MESSAGES[loc][k] === k);

@@ -26,7 +26,10 @@ window.addEventListener('load', () => { setTimeout(async () => {
       // NetBox has no security zones (v22), as it has no address lists.
       'zones', 'lists',
       // Nor the last electricity bill (v23): README.txt says so.
-      'bill'];
+      'bill',
+      // Nor the watched addresses (v20): they are no NetBox object. The
+      // Monitoring Lab (D469) is the first sample with them.
+      'watch'];
     const sortById = (l) => (Array.isArray(l) ? l.slice().sort((a, b) => String(a.id).localeCompare(String(b.id))) : l);
     const norm = (doc) => {
       const c = canonicalDoc(doc);
