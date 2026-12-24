@@ -225,7 +225,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
       && state.links.some((l) => l.source === 'rt' && l.target === node.id), show(node));
     ok('…it leaves the list; its outages name the device', !state.watch.some((w) => w.id === 'wa1') && show(state.incidents[0].nodeIds) === show([node.id]) && !state.incidents[0].watchIds);
     ok('…its providers and what an outage does go with it', show(node.providers) === '["pI"]' && !node.outage);
-    // Read only.
+    // Read only. Add to the map, called here rather than clicked in the tab,
+    // selected the new device from outside it: the tab narrowed to it (D471).
+    TopoScope.showAll();
     state.readOnly = { doc: clone(serializeDoc()), loaded: JSON.stringify(serializeDoc()) };
     TopoWatch.render(true);
     ok('read only: the rows, no Add, no Edit, no Delete', rows().length === state.watch.length && el('addWatchBtn').classList.contains('hidden')

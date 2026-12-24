@@ -90,6 +90,8 @@ state and should land first:
    or Groups is showing switches the panel to Configuration. Today its editor stays
    hidden behind the old tab. A selection made *from inside the rail* keeps its tab
    (js/ui.js:3320-3330).
+   *Replaced for the map by docs/SCOPE.md D471 (2026-12-24): a pick on the map keeps the
+   tab, which narrows to it; a selection from inside the panel still keeps its list.*
 4. **Sticky tabs on desktop**, as on phones, and the scroll position reset when the tab
    or the selected item changes (css/app.css:3228-3266, js/app.js:3315-3327).
 5. **One `TopoRail.reveal(tab)` / `conceal(reason)` helper** to replace the nine

@@ -125,8 +125,15 @@ function renderWifiPanel(force) {
         : d.field ? `[data-field="${CSS.escape(d.field)}"][data-wf="${CSS.escape(d.wf)}"]${d.band ? `[data-band="${CSS.escape(d.band)}"]` : ''}` : null) : null;
 
     const list = wifiEl('wifiList');
-    const nets = state.wifi || [];
-    list.innerHTML = nets.length ? withLookupPass(() => nets.map(wifiCardHtml).join('')) + wifiMorePresetsHtml(nets) : wifiEmptyHtml();
+    const all = state.wifi || [];
+    // With a selection (js/tabscope.js, D471): an AP's networks (the ones it
+    // broadcasts), a client's and a wireless cable's (the one it joins).
+    const sc = TopoScope.current('wifi');
+    const nets = sc ? withLookupPass(() => all.filter((w) => wifiBroadcasters(w.id, sc.nodes).length > 0
+        || wifiClientLinks(w.id).some((l) => sc.linkIds.has(l.id) || sc.nodeIds.has(wifiLinkEnds(l).client.node.id)))) : all;
+    TopoScope.bar('wifi', list, sc, nets.length, all.length);
+    list.innerHTML = nets.length ? withLookupPass(() => nets.map(wifiCardHtml).join('')) + (sc ? '' : wifiMorePresetsHtml(nets))
+        : sc && all.length ? '' : wifiEmptyHtml();
     if (refocus) { const again = panel.querySelector(refocus); if (again) again.focus(); }
 }
 

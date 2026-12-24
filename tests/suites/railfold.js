@@ -6,8 +6,8 @@
 //   1. A panel about the whole network (Subnets, Findings…) has the whole
 //      rail whether or not something is selected; a selection made from
 //      inside it neither unfolds nor refolds the library, nor changes the tab.
-//   2. A device or cable picked on the map while such a panel is up turns
-//      the panel to Configuration, its editor.
+//   2. A device or cable picked on the map while such a panel is up keeps
+//      the panel, which narrows to it (D471; tests/suites/tabselection.js).
 //   3. The row shows the library once (until the selection changes) and keeps
 //      nothing; the 📌 keeps it open; 1, 2 and 3 show it once on their tab.
 //   4. The panel tabs stay at the top of their panel while it scrolls, and a
@@ -54,10 +54,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
     pressNode(new MouseEvent('mousedown', { button: 0, clientX: 10, clientY: 10, bubbles: true }), getNode('a'));
     window.dispatchEvent(new MouseEvent('mouseup', { button: 0, clientX: 10, clientY: 10, bubbles: true }));
     await tick();
-    ok('a device picked on the map turns Findings to its editor', state.selectedId === 'a' && activeConfigTab() === 'config'
-       && !el('propertiesPane').classList.contains('hidden'), activeConfigTab());
-    showConfigTab('visit'); showEditorForMapPick();
-    ok('the visit\'s report (provider mode) keeps its tab', activeConfigTab() === 'visit');
+    ok('a device picked on the map keeps Findings up, narrowed to it', state.selectedId === 'a' && activeConfigTab() === 'findings'
+       && !!TopoScope.current() && TopoScope.current().nodeIds.has('a'), activeConfigTab());
     showConfigTab('config'); select(null, null); await tick();
 
     // ---- 3. Once, pin, keys ----
