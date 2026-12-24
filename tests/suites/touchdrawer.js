@@ -135,7 +135,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
       ok('and the list does not scroll on its own', pl.scrollTop === 0, String(pl.scrollTop));
 
       // ---- 8a. scrollIntoView clears the header and tabs ----
-      const tabsEl = document.querySelector('.rail-props .cfg-tabs');
+      const tabsEl = document.querySelector('.rail-props .cfg-bar');
       const line = pl.querySelector('.port-attr[data-port]');
       rail.scrollTop = rail.scrollHeight;
       await settle();
@@ -167,7 +167,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     }
 
     // ---- 3. The tabs stay under the header ----
-    const tabs = document.querySelector('.rail-props .cfg-tabs');
+    const tabs = document.querySelector('.rail-props .cfg-bar');
     rail.scrollTop = rail.scrollHeight;
     await settle();
     const hb = head.getBoundingClientRect(), tb = tabs.getBoundingClientRect();

@@ -11,7 +11,8 @@
    is back when the window is wide again (docs/ui-workflow-review.md).
 
    While collapsed, whatever asks for something in the rail (a strip icon,
-   Enter on a selection, A, W, 1/2/3, the Findings pill) gets a peek: the
+   Enter on a selection, A, W, a tab's number, Shift+1 to 3, the Findings
+   pill) gets a peek: the
    whole rail over the map's left edge, with no scrim, the map behind it live
    and not resized. A peek is never kept. Esc, a press on empty map, or the
    same strip icon again, or the peek's « closes it; » or P docks the rail.
@@ -34,7 +35,8 @@
    first fit frames the map in the space left).
    ============================================================ */
 const RAIL_COLLAPSED_KEY = 'topo-rail-collapsed';
-// The strip's icons, one per panel tab (and the library), in the tabs' order.
+// The strip's icons, one per panel tab (and the library); the strip follows
+// the tabs' order in the page (Wi-Fi after Findings since D472).
 const RAIL_STRIP_ICONS = {
     library: '🧩', config: '🛠️', diagnostics: '🩺', networks: '🌐', groups: '🗂️', wifi: '📶',
     providers: '🏢', watch: '👁️', findings: '⚠️', incidents: '🚩', visit: '📝',
@@ -206,8 +208,12 @@ const TopoRail = {
         const box = document.getElementById('railStripTabs');
         const tabs = document.querySelectorAll('.topo-rail .cfg-tabs .cfg-tab');
         if (!box || !tabs.length) return;
+        // Each tab's number (TopoTabs.PANEL_TAB_KEYS, js/paneltabs.js), in
+        // the full editor, goes in its title: the key works while collapsed.
+        const keys = window.TopoTabs && !(typeof isReduced === 'function' && isReduced()) ? TopoTabs.PANEL_TAB_KEYS : {};
         const want = [{ id: 'library', label: TopoRail._libLabel(), shown: true }].concat([...tabs].map((t) => ({
-            id: t.dataset.cfgtab, label: (t.querySelector('[data-i18n]') || t).textContent.trim(),
+            id: t.dataset.cfgtab, label: (t.querySelector('.cfg-lbl') || t).textContent.trim(),
+            key: keys[t.dataset.cfgtab] || null,
             shown: !t.classList.contains('hidden') && getComputedStyle(t).display !== 'none',
             count: t.querySelector('.cfg-count'),
         })));
@@ -224,7 +230,10 @@ const TopoRail = {
         const on = TopoRail._peek ? TopoRail._peekTab() : null;
         want.forEach((w, i) => {
             const b = box.children[i];
-            if (b.title !== w.label) { b.title = w.label; b.setAttribute('aria-label', w.label); }
+            const title = w.key ? `${w.label} · ${w.key}` : w.label;
+            if (b.title !== title) { b.title = title; b.setAttribute('aria-label', title); }
+            if (w.key) { if (b.getAttribute('aria-keyshortcuts') !== w.key) b.setAttribute('aria-keyshortcuts', w.key); }
+            else if (b.hasAttribute('aria-keyshortcuts')) b.removeAttribute('aria-keyshortcuts');
             b.classList.toggle('hidden', !w.shown);
             b.setAttribute('aria-pressed', String(on === w.id));
             const c = b.querySelector('.rail-strip-count');
@@ -261,10 +270,16 @@ TopoRail.sync();
     document.addEventListener('click', (e) => {
         if (e.target.closest && e.target.closest('.topo-rail .cfg-tab')) TopoRail._peekOn = null;
     }, true);
-    // The tabs' words, counts and hidden ones, followed into the strip.
+    // The tabs' words, counts and hidden ones, followed into the strip, and
+    // into the tabs' own caps, titles and tabindex (TopoTabs.sync,
+    // js/paneltabs.js). Only a change on a tab itself is the tabs': the
+    // .accent sync puts on a cap would otherwise call it again.
     const tabs = document.querySelector('.topo-rail .cfg-tabs');
     if (tabs && typeof MutationObserver === 'function') {
-        new MutationObserver(() => TopoRail.syncStrip()).observe(tabs, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
+        new MutationObserver((records) => {
+            TopoRail.syncStrip();
+            if (window.TopoTabs && records.some((r) => r.target.classList && r.target.classList.contains('cfg-tab'))) TopoTabs.sync();
+        }).observe(tabs, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
     }
     // A press on empty map closes a peek, or a tablet's open drawer, and does
     // nothing else: it neither deselects nor pans. The press goes no further

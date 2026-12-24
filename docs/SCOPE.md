@@ -5323,6 +5323,87 @@ records.
   always did, and Show all draws every panel again. js/tabscope.js; FEATURES.md, "Every
   tab follows the selection"; tests/suites/tabselection.js.
 
+- **D472. Numbered panel tabs; a pick keeps the tab (2026-12-24).** The
+  owner asked: "Finally, an improvement on the side panel interface itself,
+  and their section or buttons. When selecting a node, it loads the info on
+  the same tab it already is, let us number the tabs too so user can easily
+  switch if no input field selected."
+  - **One table, fixed numbers** (`PANEL_TAB_KEYS`, js/paneltabs.js): 1
+    Configuration, 2 Diagnostics, 3 Subnets, 4 Groups, 5 Providers, 6
+    Watched, 7 Findings, 8 Wi-Fi, 9 Problems. Problem report (provider mode)
+    has none, and a full-width row of its own under the numbered ones; 0
+    stays Reset zoom. Wi-Fi moved in the strip to after
+    Findings, so the tabs that come and go (Wi-Fi, Problems) are last and the
+    numbers on screen always run upward. A hidden tab keeps its number and
+    nothing renumbers, so a key never changes meaning between networks. The
+    key handler, the caps, the titles, aria-keyshortcuts, the collapsed
+    strip's titles and the tests all read that table.
+  - **The library** moved to Shift+1, Shift+2 and Shift+3, matched on the
+    physical key (`e.code` Digit1 to Digit3), because `e.key` is the shifted
+    symbol and depends on the layout; its caps read ⇧1, ⇧2, ⇧3. Simple and
+    the other reduced views show one panel tab, so their panel tabs carry no
+    caps and plain 1 and 2 still open Devices and Examples (Shift works too);
+    3 to 9 do nothing there. The number on a tab is the key that opens it.
+  - **When a digit is ignored** (no preventDefault, the key goes on): the
+    focus is in an input, a textarea, a select or anything contenteditable;
+    the screen lock is on; a question (CarinoUI.modal) or a Topo overlay
+    (the landing, a dialog, Add devices, About, the shortcut list) is open;
+    Ctrl, Alt or Meta is held; a table cell has the focus; the tab is
+    missing, hidden or not displayed. From the map, a tab or any button it
+    works; from a focused tab, the focus follows to the new one. The tab
+    already shown, with the panel in sight, is left alone (no toggle, the
+    scroll kept); a collapsed rail peeks, the drawer opens. Left, Right,
+    Home and End move along a focused tab row (both strips), with a roving
+    tabindex.
+  - **A pick keeps the tab.** D471 left one exception, the rack view: a
+    schedule row and Locate's in-rack button (rvTraceCable), a cable just
+    made with both ports, and a click on a cable line or its label
+    (rvSelectCables) all turned the panel to Configuration. They no longer
+    do. openCablePorts still does: it asks for the ports, which live on
+    Configuration. Requests stay requests: Enter, W and Locate, T and A, the
+    network line (Subnets), Wi-Fi's Edit radio, the phone's Edit, provider
+    mode (Problem report), Simple's Problems, and the fallbacks when a tab
+    disappears.
+  - **What the panel is about.** A line under the tabs names it: a device's
+    name, "Cable: A to B", "3 devices", "1 device and 1 cable" (a count of
+    one in the singular), "HQ · 4 devices" for a group's frame, "Whole
+    network" on a whole-network tab with nothing selected. It stays in sight
+    with the tabs. A new subject fades the panel in (with motion on), since
+    the tab and the scroll no longer change. The line is not a live region,
+    since a rename redraws it on every key: a hidden one beside it says the
+    subject once each time it changes. Diagnostics with one cable selected
+    says "A cable has no checks of its own." and offers "Checks of …" for
+    each end, as a pair of buttons; one selects that device and stays on
+    Diagnostics. A note keeps the placeholder.
+  - **The strip** is a grid of three equal columns (a label and its cap fit
+    in Spanish and Russian at 340px; four columns do not), so 7, 8 or 9 tabs
+    align in rows of three, with no gap between the rows so the sticky
+    block stays short. Hover is a neutral tint; the gold fill is the
+    selected tab's. The drawer's strip is one row that scrolls sideways,
+    every label whole, and fades at an edge with more tabs past it. Touch
+    screens show no caps.
+  - **Sections and buttons.** Two heading levels: `.rail-sec` heads a
+    section (Selected, This network, Change all of them, a cable's Plugged
+    Into…), `.prop-lbl` a field; the gold field labels are gone. Folds share
+    `.fold-sum`, the same heading with a caret at its right end that turns
+    (at the left it pushed fold titles out of line with the other headings).
+    Providers is a section heading on a device and on a cable alike. Every
+    empty state is upright text-sec, not italic. Buttons are
+    carino-ui's `.btn` in three kinds: `.btn-rail` (full width),
+    `.btn-pair` (two sharing the width: Copy and Duplicate, Print label and
+    What if) and `.btn-danger` (Delete, last and set apart); the one
+    `.btn-primary` is the bulk panel's Preview. The bulk panel's tabs are a
+    grid of three, rows of one height; a card's Delete (Watched's too)
+    stands alone at its right; the narrowing line is a quiet rule, and when
+    nothing matches says how many the whole map has on a line of its own,
+    Show all staying at the end of the first.
+  - **Left for later:** the `.cs-btn` rows in Findings, Locate and History;
+    the icons on interface rows; the duplicate Report a problem in Simple;
+    an overflow menu for card actions.
+  - Files: js/paneltabs.js, js/app.js, js/rail.js, js/rackview.js,
+    js/tabscope.js, js/diagnostics.js, js/mobile.js, css/app.css,
+    index.html; tests/suites/paneltabs.js.
+
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A
   site nobody opens keeps its last checks. Having the box work them out

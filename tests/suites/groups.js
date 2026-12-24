@@ -449,10 +449,10 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // ---- 8: read-only, and the language ----
     showConfigTab('groups');
     setLocale('es'); applyStaticI18n(); renderGroupsPanel(true);
-    ok('es: the tab and its button are translated', el('groupTabBtn').textContent === 'Grupos' && el('addGroupBtn').textContent === '+ Grupo', el('groupTabBtn').textContent);
+    ok('es: the tab and its button are translated', el('groupTabBtn').querySelector('.cfg-lbl').textContent === 'Grupos' && el('addGroupBtn').textContent === '+ Grupo', el('groupTabBtn').querySelector('.cfg-lbl').textContent);
     ok('es: a card speaks Spanish', /4 dispositivos/.test(card('bA').textContent) && /Seleccionar miembros/.test(card('bA').textContent) && /Edificio/.test(card('bA').textContent));
     setLocale('en'); applyStaticI18n(); renderGroupsPanel(true);
-    ok('back to en', el('groupTabBtn').textContent === 'Groups');
+    ok('back to en', el('groupTabBtn').querySelector('.cfg-lbl').textContent === 'Groups');
 
     replaceDocument({ v: DOC_VERSION + 1, nodes: [], links: [], groups: [{ id: 'x', name: 'X' }] }, { origin: 'file' });
     ok('a newer document\'s groups cannot be edited', el('groupList').inert === true && el('addGroupBtn').inert === true);

@@ -46,7 +46,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('and the rail still does not scroll', rail.scrollHeight <= rail.clientHeight + 1, rail.scrollHeight + ' ' + rail.clientHeight);
 
     // ---- 3. The phone's rules stay off ----
-    const tabs = props.querySelector('.cfg-tabs');
+    const tabs = props.querySelector('.cfg-bar');
     ok('the panel tabs stick to the top of their own panel, not under a header', cs(tabs).position === 'sticky' && cs(tabs).top === '-16px', cs(tabs).position + ' ' + cs(tabs).top);
     const cnt = el('portCountInput');
     if (cnt) { cnt.value = '48'; cnt.dispatchEvent(new Event('input', { bubbles: true })); }

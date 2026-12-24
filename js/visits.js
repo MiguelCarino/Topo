@@ -211,7 +211,7 @@ function renderVisitsWaitingInto(box, rows) {
     box.classList.toggle('hidden', !rows.length);
     if (!rows.length) return;
     const h = document.createElement('p');
-    h.className = 'rail-sub vw-sub';
+    h.className = 'rail-sub rail-sec flush vw-sub';
     h.textContent = rows.length === 1 ? t('A visit waits for your review') : t('Visits waiting: {n}', { n: rows.length });
     box.appendChild(h);
     const note = document.createElement('p');

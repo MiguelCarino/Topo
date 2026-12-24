@@ -1746,7 +1746,7 @@ function rvTraceCable(id) {
     _rv.trace = id;
     // The row was tapped, so it is in sight: the list is not scrolled to it.
     _rv.schedSel = id;
-    if (typeof showConfigTab === 'function') showConfigTab('config');
+    // A pick, not a request: the panel keeps its tab (D472).
     selectEntries([{ type: 'link', id }]);
     // Selected already, the selection's redraw may have been skipped.
     if (_rv.trace) renderRackView(true);
@@ -1924,8 +1924,9 @@ function createRackCable(fromId, toId, ports = {}) {
         if (before && !(ports.from && ports.to)) showToast(t('{a} and {b} were already cabled: this is cable {n} between them. Undo takes it back.', { a: rvName(a), b: rvName(b), n: before + 1 }));
     }
     if (ports.from && ports.to && !same) {
+        // Both ports given: like a palette add, nothing to fill in, so the
+        // panel keeps its tab (D472).
         selectEntries([{ type: 'link', id: link.id }]);
-        if (typeof showConfigTab === 'function') showConfigTab('config');
         showToast(t('Cabled: {a} to {b}.', { a: `${rvName(a)} · ${rvPortName(link, a)}`, b: `${rvName(b)} · ${rvPortName(link, b)}` }), 'ok');
         renderRackView(true);
         return link;
@@ -1934,6 +1935,7 @@ function createRackCable(fromId, toId, ports = {}) {
     return link;
 }
 
+// It asks for the ports, which live on Configuration: kept on purpose (D472).
 function openCablePorts(link) {
     if (typeof showConfigTab === 'function') showConfigTab('config');
     selectEntries([{ type: 'link', id: link.id }]);
@@ -1954,13 +1956,13 @@ function armRackCable(node) {
 }
 
 // A line or its label: its cables selected (Shift/Ctrl adds them), so the
-// rail shows them; one cable shows its port picker.
+// rail shows them; one cable shows its port picker on Configuration. A pick:
+// the panel keeps its tab (D472).
 function rvSelectCables(e, ids) {
     const entries = ids.filter((id) => getLink(id)).map((id) => ({ type: 'link', id }));
     if (!entries.length) return;
     if (addsToSelection(e)) selectEntries([...state.selection, ...entries]);
     else selectEntries(entries);
-    if (typeof showConfigTab === 'function') showConfigTab('config');
 }
 
 // The depth a device brought in from the lists goes in at, on units `to`

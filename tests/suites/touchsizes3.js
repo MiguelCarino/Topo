@@ -261,6 +261,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
         .map((b) => [b.id || b.dataset.tab || b.textContent.trim(), b.getBoundingClientRect()]).filter(([, r]) => r.width < 43.5 || r.height < 43.5)
         .map(([n, r]) => `${n} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
       ok('320x640: every drawer tab is 44x44 or more (provider mode, nine tabs)', !small.length, small.join(' | '));
+      // One row that scrolls sideways (D472): every panel tab shares one top.
+      const tops = [...rail.querySelectorAll('.cfg-tab')].filter(shown).map((b) => Math.round(b.getBoundingClientRect().top));
+      ok('320x640: the panel tabs are one row', tops.length > 0 && tops.every((y) => Math.abs(y - tops[0]) <= 1), tops.join(','));
       await screen('320x640: the drawer\'s tabs', rail);
       if (drawerOpen()) el('railClose').click();
       await settle();

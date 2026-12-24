@@ -319,7 +319,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     showConfigTab('diagnostics'); await tick();
     ok('selected on another tab: drawn when Diagnostics comes up', el('diagDevicesList').querySelectorAll('.diag-dev').length === 2);
     await pickLink('l1');
-    ok('a cable keeps the placeholder', !el('diagNoSelection').classList.contains('hidden') && el('diagDevicesPanel').classList.contains('hidden'));
+    // D472: a cable shows a way to each end's checks instead of the placeholder.
+    ok('a cable: a button for each end, no placeholder', el('diagNoSelection').classList.contains('hidden') && !el('diagCableEnds').classList.contains('hidden')
+       && el('diagCableEnds').querySelectorAll('.diag-end').length === 2 && el('diagDevicesPanel').classList.contains('hidden'));
     selectEntries([{ type: 'node', id: 'rt' }, { type: 'node', id: 'sw' }]); await tick();
     await emptyMap();
     ok('a click on empty map takes the rows away, the placeholder back', state.selection.size === 0 && el('diagDevicesPanel').classList.contains('hidden')

@@ -59,7 +59,7 @@ function render(force) {
     TopoScope.bar('watch', list, sc, shown.length, all.length);
     list.innerHTML = shown.length ? shown.map((w) => rowHtml(w, ro)).join('')
         : sc && all.length ? ''
-        : `<p class="rail-none">${escapeHtml(t('No watched addresses. Add one to check an address that is not on the map: the internet provider\'s gateway, a public resolver, a cloud service.'))}</p>`;
+        : `<p class="rail-empty">${escapeHtml(t('No watched addresses. Add one to check an address that is not on the map: the internet provider\'s gateway, a public resolver, a cloud service.'))}</p>`;
 }
 const pingLinkOf = (address) => `https://ping.carino.systems/#host=${encodeURIComponent(String(address || ''))}`;
 function rowHtml(w, ro) {
@@ -282,7 +282,7 @@ function renderSheet() {
     if (!TC().hasHost()) h += `<p class="rail-note ck-note ck-apponly">${escapeHtml(t(TC().APP_RUNS_CHECKS))}</p>`;
     const holder = TC().watchHolder(d);
     (d.checks || []).forEach((c) => { h += TC().checkCardHtml(holder, c, ro); });
-    if (!(d.checks || []).length) h += `<p class="rail-none">${escapeHtml(t('No answer checks: it is not checked, and has no state.'))}</p>`;
+    if (!(d.checks || []).length) h += `<p class="rail-empty">${escapeHtml(t('No answer checks: it is not checked, and has no state.'))}</p>`;
     if (!ro && (d.checks || []).length < CHECKS_MAX) h += `<button type="button" class="btn ck-add" data-ck="add">${escapeHtml(t('＋ Add a check'))}</button>`;
     // Check now (D381): the desktop app, once, kept nowhere.
     if (TC().hasHost()) h += `<div class="ck-row ck-checknow"><button type="button" class="btn" data-ck="checknow">${escapeHtml(t('Check now'))}</button>`

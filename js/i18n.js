@@ -5483,6 +5483,17 @@ const MESSAGES = {
         "{n} of {total}": "{n} de {total}",
         "For {names}": "Para {names}",
         "Show its checks": "Ver sus comprobaciones",
+        // The side panel's numbered tabs and head line (js/paneltabs.js, D472).
+        "Side panel tab by its number": "Pestaña del panel lateral por su número",
+        "Nothing selected": "Nada seleccionado",
+        "Cable: {a} to {b}": "Cable: {a} a {b}",
+        "Checks of {name}": "Comprobaciones de {name}",
+        "{total} on the whole map": "{total} en todo el mapa",
+        "Jump to gateway": "Ir a la puerta de enlace",
+        "{n} cable": "{n} cable",
+        "{n} cables": "{n} cables",
+        "{devices} and {cables}": "{devices} y {cables}",
+        "A cable has no checks of its own.": "Un cable no tiene comprobaciones propias.",
     },
     'pt-BR': {
         // If something fails (D468, js/whatif.js, js/report.js)
@@ -9491,6 +9502,17 @@ const MESSAGES = {
         "{n} of {total}": "{n} de {total}",
         "For {names}": "Para {names}",
         "Show its checks": "Ver as verificações dele",
+        // The side panel's numbered tabs and head line (js/paneltabs.js, D472).
+        "Side panel tab by its number": "Aba do painel lateral pelo número",
+        "Nothing selected": "Nada selecionado",
+        "Cable: {a} to {b}": "Cabo: {a} a {b}",
+        "Checks of {name}": "Verificações de {name}",
+        "{total} on the whole map": "{total} no mapa inteiro",
+        "Jump to gateway": "Ir para o gateway",
+        "{n} cable": "{n} cabo",
+        "{n} cables": "{n} cabos",
+        "{devices} and {cables}": "{devices} e {cables}",
+        "A cable has no checks of its own.": "Um cabo não tem verificações próprias.",
     },
     ru: {
         // If something fails (D468, js/whatif.js, js/report.js)
@@ -13498,6 +13520,17 @@ const MESSAGES = {
         "{n} of {total}": "{n} из {total}",
         "For {names}": "Для: {names}",
         "Show its checks": "Показать его проверки",
+        // The side panel's numbered tabs and head line (js/paneltabs.js, D472).
+        "Side panel tab by its number": "Вкладка боковой панели по её номеру",
+        "Nothing selected": "Ничего не выбрано",
+        "Cable: {a} to {b}": "Кабель: {a} — {b}",
+        "Checks of {name}": "Проверки: {name}",
+        "{total} on the whole map": "{total} на всей карте",
+        "Jump to gateway": "Перейти к шлюзу",
+        "{n} cable": "{n} кабель",
+        "{n} cables": "{n} кабелей",
+        "{devices} and {cables}": "{devices}, {cables}",
+        "A cable has no checks of its own.": "У кабеля нет своих проверок.",
     },
     ja: {
         // If something fails (D468, js/whatif.js, js/report.js)
@@ -17493,6 +17526,17 @@ const MESSAGES = {
         "{n} of {total}": "{n} / {total}",
         "For {names}": "対象：{names}",
         "Show its checks": "チェックを表示",
+        // The side panel's numbered tabs and head line (js/paneltabs.js, D472).
+        "Side panel tab by its number": "サイドパネルのタブ(番号で)",
+        "Nothing selected": "何も選択されていません",
+        "Cable: {a} to {b}": "ケーブル: {a} → {b}",
+        "Checks of {name}": "{name}のチェック",
+        "{total} on the whole map": "マップ全体で{total}件",
+        "Jump to gateway": "ゲートウェイへ移動",
+        "{n} cable": "ケーブル {n} 本",
+        "{n} cables": "ケーブル {n} 本",
+        "{devices} and {cables}": "{devices}と{cables}",
+        "A cable has no checks of its own.": "ケーブル自体のチェックはありません。",
     }
 };
 

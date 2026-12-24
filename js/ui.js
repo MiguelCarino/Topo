@@ -3146,7 +3146,7 @@ function renderSiteRef(node) {
     open.classList.toggle('hidden', !entry);
     if (entry) {
         open.textContent = `↗ ${t('Open {name}', { name: entry.name })}`;
-        open.className = 'rail-btn go';
+        open.className = 'btn btn-rail go';
         open.onclick = () => openFromLibrary(entry.id);
     }
 
@@ -3292,7 +3292,8 @@ function focusOnMap(target) {
 // is kept in this browser. A device just added by a click on the palette
 // holds the library open too, while it is the selection (one click after
 // another builds a network): a press on the map, another selection or a
-// click on the row lets it fold as usual. Not kept. 1, 2 and 3 show the
+// click on the row lets it fold as usual. Not kept. Shift+1, Shift+2 and
+// Shift+3 (1 and 2 in the reduced views; js/paneltabs.js, D472) show the
 // library once as well, so the tab they pick is never a folded one.
 const LIB_PIN_KEY = 'topo-lib-open';
 let _libPinned = (() => { try { return localStorage.getItem(LIB_PIN_KEY) === '1'; } catch (e) { return false; } })();
@@ -3318,7 +3319,7 @@ function libraryRowClicked() {
     if (_libPinned) { setLibraryPinned(false); return; }
     updateRailWrap();
 }
-// Unfold the library until the selection changes (the row's click, 1/2/3).
+// Unfold the library until the selection changes (the row's click, Shift+1 to 3).
 function showLibraryOnce() {
     const rail = document.querySelector('.topo-rail');
     if (!rail || !rail.classList.contains('lib-wrapped')) return;
@@ -3336,7 +3337,8 @@ function setLibraryPinned(on) {
 // is up no longer turns it to Configuration (D471, which replaced that rule
 // of docs/ui-workflow-review.md): the panel stays and narrows to what
 // concerns the pick (js/tabscope.js), as it does for a group's frame and a
-// Shift-click.
+// Shift-click. Since D472 a pick in the rack view keeps the tab too; the
+// line under the tabs (TopoTabs.syncHead, js/paneltabs.js) names it.
 function updateRailWrap() {
     const rail = document.querySelector('.topo-rail');
     const row = document.getElementById('libWrapRow');
@@ -3405,6 +3407,7 @@ function renderSelection() {
     refreshSelectedNodeDiagnostics();   // which says to select one device
     renderCanvasOnly();
     announceSelection();
+    if (window.TopoTabs) TopoTabs.syncHead();   // the panel's head line: "3 devices" (js/paneltabs.js)
 }
 
 function selectEntries(entries) { setSelectionEntries(entries); renderSelection(); }
@@ -3480,6 +3483,9 @@ function select(id, type) {
 function selectNow(id, type) {
     setSelectionEntries(id ? [{ type, id }] : []); state.linkSourceId = null;
     if (typeof forgetPickedGroups === 'function') forgetPickedGroups();   // one thing, or nothing: no group is picked (js/groupmap.js)
+    // The panel's head line names it at once, even on a path that announces
+    // nothing (js/paneltabs.js).
+    if (window.TopoTabs) TopoTabs.syncHead();
     updateRailWrap();
     // The set has ended: what was typed into the bulk panel for it goes too.
     if (typeof resetBulkDraft === 'function') resetBulkDraft();

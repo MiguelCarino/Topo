@@ -760,9 +760,11 @@ function renderNodeDiagnostics(node, diag) {
 
     if (!panel || !body || !summary) return;
 
+    // One cable selected: a way to each end's checks instead (D472).
+    const ends = renderCableEndsDiagnostics(!node && state.selection.size === 1 && state.selectedType === 'link' ? getLink(state.selectedId) : null);
     if (!node || state.selectedType !== 'node') {
         panel.classList.add('hidden');
-        if (placeholder) placeholder.classList.remove('hidden');
+        if (placeholder) placeholder.classList.toggle('hidden', ends);
         body.innerHTML = '';
         summary.textContent = t('Idle');
         summary.className = 'diag-pill';
@@ -793,11 +795,40 @@ function renderNodeDiagnostics(node, diag) {
     panel.classList.remove('hidden');
 }
 
+// A cable selected in the Diagnostics tab: a cable has no checks of its own
+// here, so a button for each end's, which selects that device; the tab stays.
+// -> true when the buttons show.
+function renderCableEndsDiagnostics(link) {
+    const box = document.getElementById('diagCableEnds');
+    if (!box) return false;
+    const ends = link ? [link.source, link.target].map(getNode).filter(Boolean) : [];
+    box.classList.toggle('hidden', !ends.length);
+    box.textContent = '';
+    if (!ends.length) return false;
+    // Why there is nothing else here, then the two ends side by side.
+    const why = document.createElement('p');
+    why.className = 'rail-empty';
+    why.textContent = t('A cable has no checks of its own.');
+    const pair = document.createElement('div');
+    pair.className = 'btn-pair';
+    box.append(why, pair);
+    ends.forEach((n) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-rail diag-end';
+        b.dataset.node = n.id;
+        b.textContent = t('Checks of {name}', { name: locPlainName(n) });
+        b.addEventListener('click', () => { if (getNode(n.id)) selectEntries([{ type: 'node', id: n.id }]); });
+        pair.appendChild(b);
+    });
+    return true;
+}
+
 function refreshSelectedNodeDiagnostics(diag) {
     // Several devices: a row each (D471), drawn while the tab shows.
     const many = state.selection.size > 1 ? selectedOf('node').map(getNode).filter(Boolean) : [];
     renderDevicesDiagnostics(many.length > 1 ? many : null, diag);
-    if (many.length > 1) return;
+    if (many.length > 1) { renderCableEndsDiagnostics(null); return; }
     if (!state.selectedId || state.selectedType !== 'node') {
         renderNodeDiagnostics(null);
         return;

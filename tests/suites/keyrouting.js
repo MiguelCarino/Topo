@@ -70,9 +70,11 @@ window.addEventListener('load', () => { setTimeout(async () => {
       zoomTo(2.5);
       key('f');
       ok(`${o.name}: F does not refit the map`, state.camera.zoom === 2.5, String(state.camera.zoom));
-      const tab = state.settings.libraryTab;
-      key('2');
-      ok(`${o.name}: 2 does not switch the library tab`, state.settings.libraryTab === tab, state.settings.libraryTab);
+      const tab = state.settings.libraryTab, panelTab = activeConfigTab();
+      const lib2 = key('@', { code: 'Digit2', shiftKey: true });
+      ok(`${o.name}: Shift+2 does not switch the library tab`, state.settings.libraryTab === tab && !lib2.defaultPrevented, state.settings.libraryTab);
+      const pan2 = key('2');
+      ok(`${o.name}: 2 does not switch the panel tab`, activeConfigTab() === panelTab && !pan2.defaultPrevented, activeConfigTab());
       key('/');
       ok(`${o.name}: / does not go to the search box`, document.activeElement !== el('queryInput'));
       blur();

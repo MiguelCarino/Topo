@@ -1464,13 +1464,13 @@ function renderProblemsSimpleAll() {
     const watched = isReduced() && window.TopoWatch ? TopoWatch.simpleRows() : [];
     box.classList.toggle('hidden', !live.length && !watched.length);
     if (live.length) {
-        box.appendChild(incNode('p', 'rail-sub inc-sub', t(live.length === 1 ? 'Open problems: 1' : 'Open problems: {n}', { n: live.length })));
+        box.appendChild(incNode('p', 'rail-sub rail-sec inc-sub', t(live.length === 1 ? 'Open problems: 1' : 'Open problems: {n}', { n: live.length })));
         const ul = incNode('ul', 'inc-list');
         live.forEach((inc) => ul.appendChild(incidentRowEl(inc, { compact: true })));
         box.appendChild(ul);
     }
     if (watched.length) {
-        box.appendChild(incNode('p', 'rail-sub inc-sub', t('Watched addresses')));
+        box.appendChild(incNode('p', 'rail-sub rail-sec inc-sub', t('Watched addresses')));
         const ul = incNode('ul', 'inc-list wt-simple-list');
         watched.forEach((li) => ul.appendChild(li));
         box.appendChild(ul);
@@ -1485,7 +1485,7 @@ function renderProblemsSimple(node) {
     const live = node && isReduced() ? incidentsNewestFirst(liveIncidents().filter((x) => (x.nodeIds || []).includes(node.id))) : [];
     box.classList.toggle('hidden', !live.length);
     if (!live.length) return;
-    box.appendChild(incNode('p', 'rail-sub inc-sub', t(live.length === 1 ? 'Open problems: 1' : 'Open problems: {n}', { n: live.length })));
+    box.appendChild(incNode('p', 'rail-sub rail-sec inc-sub', t(live.length === 1 ? 'Open problems: 1' : 'Open problems: {n}', { n: live.length })));
     const ul = incNode('ul', 'inc-list');
     live.forEach((inc) => ul.appendChild(incidentRowEl(inc, { compact: true })));
     box.appendChild(ul);
