@@ -228,7 +228,9 @@ const TopoRail = {
             b.classList.toggle('hidden', !w.shown);
             b.setAttribute('aria-pressed', String(on === w.id));
             const c = b.querySelector('.rail-strip-count');
-            const text = w.count && !w.count.classList.contains('hidden') ? w.count.textContent.trim() : '';
+            // A count narrowed to the selection ("2 of 9", js/tabscope.js)
+            // is too long for the strip: it keeps the whole one.
+            const text = w.count && !w.count.classList.contains('hidden') ? (w.count.dataset.whole || w.count.textContent).trim() : '';
             if (c.textContent !== text) c.textContent = text;
             c.className = `rail-strip-count${text ? '' : ' hidden'}${w.count && w.count.classList.contains('bad') ? ' bad' : w.count && w.count.classList.contains('warn') ? ' warn' : ''}`;
         });

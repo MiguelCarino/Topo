@@ -794,12 +794,55 @@ function renderNodeDiagnostics(node, diag) {
 }
 
 function refreshSelectedNodeDiagnostics(diag) {
+    // Several devices: a row each (D471), drawn while the tab shows.
+    const many = state.selection.size > 1 ? selectedOf('node').map(getNode).filter(Boolean) : [];
+    renderDevicesDiagnostics(many.length > 1 ? many : null, diag);
+    if (many.length > 1) return;
     if (!state.selectedId || state.selectedType !== 'node') {
         renderNodeDiagnostics(null);
         return;
     }
 
     renderNodeDiagnostics(getNode(state.selectedId), diag);
+}
+
+// Several devices selected: instead of "select a node", one row per device
+// with its worst level (the panel's own summary for it), the worst first; a
+// row selects that device, whose checks then show. Drawn only while the
+// Diagnostics tab is up (showConfigTab draws it when it comes up), so a
+// whole-site selection costs nothing on the other tabs. nodes null: none.
+const DIAG_LEVEL_RANK = { bad: 0, warn: 1, good: 2 };
+function renderDevicesDiagnostics(nodes, diag) {
+    const box = document.getElementById('diagDevicesPanel');
+    if (!box) return;
+    box.classList.toggle('hidden', !nodes);
+    if (!nodes) return;
+    const tab = document.getElementById('cfgPanel-diagnostics');
+    if (!tab || tab.classList.contains('hidden')) return;
+    document.getElementById('nodeDiagnosticsPanel').classList.add('hidden');
+    const placeholder = document.getElementById('diagNoSelection');
+    if (placeholder) placeholder.classList.add('hidden');
+    // One diagnosis for every row: outside a lookup pass each lookup would
+    // key the memo again, a walk of the whole document per device.
+    const d = diag || currentDiagnosis();
+    const rows = nodes.map((node) => {
+        const checks = nodeChecks(node, d);
+        const level = checks.some((c) => c.level === 'bad') ? 'bad' : checks.some((c) => c.level === 'warn') ? 'warn' : 'good';
+        return { node, level, name: locPlainName(node) };
+    }).sort((a, b) => DIAG_LEVEL_RANK[a.level] - DIAG_LEVEL_RANK[b.level] || a.name.localeCompare(b.name));
+    document.getElementById('diagDevicesTitle').textContent = t('{n} devices', { n: nodes.length });
+    const word = { bad: 'Issues', warn: 'Warnings', good: 'OK' };
+    const list = document.getElementById('diagDevicesList');
+    list.innerHTML = rows.map((r) => `<li><button type="button" class="diag-dev" data-node="${escapeHtml(r.node.id)}"
+        title="${escapeHtml(t('Show its checks'))}"><span class="diag-dev-name">${escapeHtml(r.name)}</span>
+        <span class="diag-pill ${r.level}">${escapeHtml(t(word[r.level]))}</span></button></li>`).join('');
+    if (!list.dataset.wired) {
+        list.dataset.wired = '1';
+        list.addEventListener('click', (e) => {
+            const b = e.target.closest('.diag-dev');
+            if (b && getNode(b.dataset.node)) select(b.dataset.node, 'node');
+        });
+    }
 }
 
 // ---- Reachability ----
@@ -3285,9 +3328,16 @@ function acceptedGroups(findings) {
 function validateTopology(diag) {
     const msgList = document.getElementById('conflictMsgList');
     if (!msgList) return;
-    const all = (diag || currentDiagnosis()).findings;
+    const every = (diag || currentDiagnosis()).findings;
+    const counts = findingCounts(every);
+    // With a selection (js/tabscope.js, D471): the findings that name a
+    // selected device or cable, accepted and pinned ones too. The map's pill
+    // keeps counting them all; the tab says "2 of 9".
+    const sc = TopoScope.current('findings');
+    const touches = (nodeIds, linkIds) => (nodeIds || []).some((id) => sc.nodeIds.has(id)) || (linkIds || []).some((id) => sc.linkIds.has(id));
+    const all = sc ? every.filter((f) => touches(f.nodeIds, f.linkIds)) : every;
     const findings = all.filter(isOpenFinding);
-    const counts = findingCounts(all);
+    const mine = sc ? findingCounts(all) : counts;
 
     if (!msgList.dataset.wired) {
         msgList.dataset.wired = '1';
@@ -3335,12 +3385,12 @@ function validateTopology(diag) {
         </li>`;
     }).join('');
 
-    panelAccepted = acceptedGroups(all);
+    panelAccepted = acceptedGroups(all).filter((a) => !sc || a.findings.length || touches(a.entry.nodeIds, a.entry.linkIds));
     const acceptedBox = document.getElementById('acceptedBox');
     // The box shows while there is an entry, even one that covers nothing at
     // the moment (it says so); the label counts findings, as the report does.
     acceptedBox.classList.toggle('hidden', !panelAccepted.length);
-    document.getElementById('acceptedSummary').textContent = t('Accepted: {n}', { n: counts.accepted });
+    document.getElementById('acceptedSummary').textContent = t('Accepted: {n}', { n: mine.accepted });
     document.getElementById('acceptedList').innerHTML = panelAccepted.map((a, ai) => {
         const lines = a.findings.length
             ? groupFindings(a.findings).flatMap((g) => g.items.map((item) => `${g.check}: ${findingItemText(item)}`))
@@ -3354,7 +3404,7 @@ function validateTopology(diag) {
 
     // To check on the next visit: every pin, whatever its finding's state
     // (open, accepted, scheduled, or not raised at the moment).
-    panelPinned = pinnedGroups(all);
+    panelPinned = pinnedGroups(all).filter((p) => !sc || p.findings.length || touches(p.entry.nodeIds, p.entry.linkIds));
     document.getElementById('visitBox').classList.toggle('hidden', !panelPinned.length);
     document.getElementById('visitSummary').textContent = t('To check on the next visit: {n}', { n: panelPinned.length });
     document.getElementById('visitList').innerHTML = panelPinned.map((p, pi) => {
@@ -3370,11 +3420,18 @@ function validateTopology(diag) {
         </li>`;
     }).join('');
 
-    document.getElementById('findingsEmpty').classList.toggle('hidden', findings.length > 0);
+    // The empty words are about the whole map: narrowed, the line says it.
+    // The line counts open findings; with none open on the map, the accepted
+    // and pinned entries, so a narrowed list of those says so too.
+    const openAll = every.filter(isOpenFinding).length;
+    document.getElementById('findingsEmpty').classList.toggle('hidden', openAll > 0);
+    const kept = !sc || openAll ? null : [panelAccepted.length + panelPinned.length, acceptedGroups(every).length + pinnedGroups(every).length];
+    TopoScope.bar('findings', document.getElementById('visitBox'), sc, kept ? kept[0] : findings.length, kept ? kept[1] : openAll);
     // Counted: what is wrong. An info finding is in the list, not the count.
     const worst = counts.critical ? 'bad' : counts.open ? 'warn' : '';
     const count = document.getElementById('findTabCount');
-    count.textContent = counts.open ? String(counts.open) : '';
+    if (sc) count.dataset.whole = String(counts.open); else delete count.dataset.whole;
+    count.textContent = !counts.open ? '' : sc ? t('{n} of {total}', { n: mine.open, total: counts.open }) : String(counts.open);
     count.className = `cfg-count ${worst}${counts.open ? '' : ' hidden'}`;
     document.getElementById('conflictPillCount').textContent = String(counts.open);
     const pill = document.getElementById('conflictPill');
@@ -3401,7 +3458,9 @@ function revealFinding(f, opts = {}) {
     openFindingsTab();
     validateTopology();
     const same = (x) => x === f || (x.key === f.key && x.level === f.level && x.detail === f.detail);
-    const gi = panelGroups.findIndex((g) => g.findings.some(same));
+    let gi = panelGroups.findIndex((g) => g.findings.some(same));
+    // Narrowed to a selection it is not about (js/tabscope.js): the whole list.
+    if (gi < 0 && TopoScope.current('findings')) { TopoScope.showAll(); gi = panelGroups.findIndex((g) => g.findings.some(same)); }
     if (gi < 0) return false;
     const ii = panelGroups[gi].items.findIndex((it) => it.findings.some(same));
     const list = document.getElementById('conflictMsgList');

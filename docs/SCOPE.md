@@ -5235,6 +5235,35 @@ records.
   is used. Its open questions (the freeze, the section's name and default,
   the trial site) are in the plan.
 
+- **D471. Every tab follows the selection (2026-12-24).** The owner asked:
+  "whenever selecting a node, each tab should show the information related
+  to such node or nodes." Until now only Configuration and Diagnostics did;
+  the panels about the whole network (Subnets, Groups, Wi-Fi, Providers,
+  Watched, Findings, Problems) always listed everything, and a device or
+  cable picked on the map while one of them was up turned it to
+  Configuration (docs/ui-workflow-review.md, "Where a selection came
+  from"), while a group's frame and a Shift-click did not. Now each of
+  those panels narrows to what concerns the selection (one or several
+  devices, a cable, a group's frame) under one line, "Showing 2 of 9 for
+  Router-1" or "Nothing here for Router-1", with Show all, which keeps the
+  whole list until the selection changes; Diagnostics lists several
+  selected devices, a row each with its worst level. A pick on the map no
+  longer changes the tab, whatever was picked, which also ends the
+  inconsistency. This replaces the review's item 3 for the map, and keeps
+  its reason for the panels: a selection made from a line inside a panel
+  keeps the list that panel was showing, so nothing moves under the
+  pointer, until the selection changes again or the panel is left; the
+  other panels follow that selection, since the pointer is not on them. A
+  selection made elsewhere (the map, the table, a search, the keyboard)
+  narrows every panel. A cable stands for its two ends where a panel is
+  about devices (Subnets, Groups, Watched, Problems) and for itself where
+  records name cables (Wi-Fi, Providers, Findings). Show all applies to
+  every panel at once, since the scope is the selection's, not a tab's.
+  Only the panel on screen is drawn again on a selection, and Findings,
+  whose count is on its tab; the others catch up when shown, as they
+  always did, and Show all draws every panel again. js/tabscope.js; FEATURES.md, "Every
+  tab follows the selection"; tests/suites/tabselection.js.
+
 - **D460. Until an owner opens the network, it checks nothing.** The first
   checks come from an owner's browser, and so does every change to them. A
   site nobody opens keeps its last checks. Having the box work them out

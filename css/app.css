@@ -718,6 +718,26 @@ select.select option, select.input option, select.select optgroup { background: 
 .net-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .net-actions .link-btn:disabled { color: var(--text-muted); cursor: default; text-decoration: none; }
 .net-edit { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); align-items: end; }
+/* Every tab follows the selection (js/tabscope.js, D471): the line over a
+   narrowed list with its Show all, the count on a subnet's card, the group
+   holding the selection, a provider's "For …" line. */
+.scope-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px;
+    margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--accent-faint);
+    font-size: var(--fs-sm); color: var(--text-sec); min-width: 0; }
+.scope-bar[hidden] { display: none; }
+.scope-text { min-width: 0; overflow-wrap: anywhere; }
+.net-head .scope-count { margin-left: auto; flex: none; }
+.net-card.scope-hit { border-color: var(--accent); }
+.scope-why { color: var(--text); }
+@media (pointer: coarse) { .scope-bar .scope-all, .diag-dev { min-height: 44px; } }
+/* Diagnostics with several devices selected (js/diagnostics.js): a row each. */
+.diag-devs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.diag-dev { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px;
+    padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-elev); color: var(--text);
+    font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.diag-dev:hover, .diag-dev:focus-visible { border-color: var(--accent); }
+.diag-dev-name { min-width: 0; overflow-wrap: anywhere; }
+.diag-dev .diag-pill { flex: none; }
 .net-edit .input.bad { border-color: color-mix(in srgb, var(--err) 70%, transparent); background: color-mix(in srgb, var(--err) 12%, transparent); }
 .net-warn { color: var(--warn); margin: 0; }
 .net-undeclared { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
