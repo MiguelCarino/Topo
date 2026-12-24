@@ -16,7 +16,11 @@
 //   the map       a status dot on each checked device of the network this
 //                 PC monitors: answering, slow, not answering (or not
 //                 answering because of a device upstream), flapping, quiet,
-//                 unknown. A class of its own, so no export carries it.
+//                 unknown; on a device with checks and no state shown on
+//                 this page, a hollow ring, "Monitored" (D470). Each says its
+//                 look in a word when pointed at, and a key over the zoom
+//                 buttons lists the looks drawn. A class of its own, so no
+//                 export carries them; the key is not in the drawing.
 //   Answer checks the device panel's section (Full editor): its checks, each
 //                 with what it asks, how it is now and its last 24 h (a
 //                 response-time chart over the state bar, and the numbers in
@@ -29,9 +33,9 @@
 //                 Off keeps nothing, a shorter period deletes after saying
 //                 how much).
 //
-// The website and the offline zip have no window.__TAURI__: nothing here
-// shows and nothing is asked of anyone (D127). The checks stay in the
-// document either way, for the app that monitors.
+// The website and the offline zip have no window.__TAURI__: nothing is
+// asked of anyone (D127), and a device with checks shows only the ring. The
+// checks stay in the document either way, for the app that monitors.
 // Load order: ... -> importui -> thiscomputer -> checks -> app -> settings
 
 (function () {
@@ -46,7 +50,8 @@ const _ck = {
     planTimer: 0,
     sent: '',           // the last plan sent, as JSON
     macs: null,         // this PC's MACs (to find it on the map), once
-    dots: '',           // the dots last drawn, to redraw only on a change
+    dots: '',           // the dots and rings last drawn, to redraw only on a change
+    keyOpen: undefined, // the map key open or folded (D470), read from this browser once
     redraw: 0
 };
 const el = (id) => document.getElementById(id);
@@ -333,35 +338,136 @@ function nodeLook(node) {
     return ss.map(look).sort((a, b) => LOOK_RANK[b] - LOOK_RANK[a])[0];
 }
 
-// The dot on the map (drawCanvas, js/ui.js): the worst of the device's
-// checks, top centre. Only for the network this PC monitors, in the app.
-function checkMarkEl(node) {
-    if (!node || !Array.isArray(node.checks) || !node.checks.length) return null;
-    if (!(hasHost() && live()) && !(serverMode() && statusesOf(node).length) && !(visitLive() && statusesOf(node).length)) return null;
-    const lk = nodeLook(node) || 'unknown';
+// The mark on the map (drawCanvas, js/ui.js), top centre of a device with
+// checks. With a state shown on this page (the app that monitors this
+// network, a server's site monitors, a visit monitor): a dot, the worst of
+// its checks. Without one (the website, the zip, the app monitoring another
+// network or none, a server's or a visit's device before its first status):
+// a hollow ring, "Monitored", which is not a state (D470, amending D380): it
+// says only that the device is set up to be checked. A retired or planned
+// device is not (monitorPlan leaves it out), so it has no mark, as one with
+// no checks. -> a look, 'configured' for the ring, or null (nothing drawn).
+function markLook(node) {
+    if (!node || !Array.isArray(node.checks) || !node.checks.length || !inService(node)) return null;
+    if (hasHost() && live()) return nodeLook(node) || 'unknown';
+    if ((serverMode() || visitLive()) && statusesOf(node).length) return nodeLook(node) || 'unknown';
+    return 'configured';
+}
+// The marks drawn, as one string, so a status that changes nothing on the
+// map redraws nothing (onStatuses, redrawDots, serverStatusChanged).
+const dotsSig = () => state.nodes.map((n) => { const lk = markLook(n); return lk ? n.id + ':' + lk : ''; }).join('|');
+// The ring's ink: a dark slate ring on a white halo, which the dark and
+// blueprint maps repaint as their own ink on their own ground (css/app.css,
+// .map-ink), so it reads on all of them; hollow, where "Not known yet" is a
+// white disc in a pale edge.
+const RING_INK = '#334155';
+// The drawing of one look, centred on 0,0: the map's mark and the key's swatch.
+function markGlyph(lk) {
     const ns = 'http://www.w3.org/2000/svg';
     const g = document.createElementNS(ns, 'g');
+    const circle = (attrs) => { const c = document.createElementNS(ns, 'circle'); Object.keys(attrs).forEach((k) => c.setAttribute(k, attrs[k])); g.appendChild(c); return c; };
+    if (lk === 'configured') {
+        circle({ r: '5.5', fill: 'none', stroke: '#ffffff', 'stroke-width': '4' });
+        circle({ r: '5.5', fill: 'none', stroke: RING_INK, 'stroke-width': '2', class: 'ck-ring' });
+        return g;
+    }
+    if (lk === 'unknown') circle({ r: '5.5', fill: '#ffffff', stroke: LOOK_FILL.unknown, 'stroke-width': '2' });
+    else circle({ r: '5.5', fill: LOOK_FILL[lk], stroke: '#ffffff', 'stroke-width': '1.5' });
+    if (lk === 'flapping') circle({ r: '8.5', fill: 'none', stroke: LOOK_FILL.flapping, 'stroke-width': '1.2', 'stroke-dasharray': '2 2' });
+    return g;
+}
+// A look in one word or so, the mark's tooltip and the key's line: the
+// status itself, nothing more (the owner's call, D470); each check's line is
+// in the device's Answer checks.
+const markWord = (lk) => (lk === 'configured' ? t('Monitored') : t(LOOK_WORDS[lk] || LOOK_WORDS.unknown));
+function checkMarkEl(node) {
+    const lk = markLook(node);
+    if (!lk) return null;
+    const g = markGlyph(lk);
     g.setAttribute('transform', 'translate(0, -27)');
     g.setAttribute('class', 'node-status ck-' + lk);
     g.setAttribute('data-look', lk);
-    const disc = document.createElementNS(ns, 'circle');
-    disc.setAttribute('r', '5.5');
-    if (lk === 'unknown') { disc.setAttribute('fill', '#ffffff'); disc.setAttribute('stroke', LOOK_FILL.unknown); disc.setAttribute('stroke-width', '2'); }
-    else { disc.setAttribute('fill', LOOK_FILL[lk]); disc.setAttribute('stroke', '#ffffff'); disc.setAttribute('stroke-width', '1.5'); }
-    g.appendChild(disc);
-    if (lk === 'flapping') {
-        const ring = document.createElementNS(ns, 'circle');
-        ring.setAttribute('r', '8.5'); ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', LOOK_FILL.flapping);
-        ring.setAttribute('stroke-width', '1.2'); ring.setAttribute('stroke-dasharray', '2 2');
-        g.appendChild(ring);
-    }
-    const tip = document.createElementNS(ns, 'title');
-    tip.textContent = statusesOf(node).map((s) => {
-        const c = node.checks.find((x) => `${node.id}/${x.id}` === s.key);
-        return `${c ? protoLabel(c.proto) : ''}: ${nowText(s, node)}`;
-    }).join('\n') || t(LOOK_WORDS.unknown);
+    const tip = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+    tip.textContent = markWord(lk);
     g.appendChild(tip);
     return g;
+}
+
+// ---- The map key (D470) ----
+// In the map's lower right, over the zoom buttons: while a dot or a ring is
+// drawn, the looks drawn now, each with its word, worst first. ▾ folds it to
+// one small button; folded or open is kept in this browser. It is HTML over
+// the map, never in the drawing, so no export, copy or report carries it.
+const KEY_OPEN_KEY = 'topo.checkKey.open';
+const KEY_ORDER = ['down', 'split', 'cause', 'flapping', 'slow', 'unknown', 'quiet', 'up', 'configured'];
+function keyOpen() { try { return localStorage.getItem(KEY_OPEN_KEY) !== '0'; } catch (e) { return true; } }
+function setKeyOpen(open) {
+    try { if (open) localStorage.removeItem(KEY_OPEN_KEY); else localStorage.setItem(KEY_OPEN_KEY, '0'); } catch (e) { /* storage blocked: this visit only */ }
+    _ck.keyOpen = open;
+    renderCheckKey(true);
+}
+// Over the zoom buttons, whatever their height (44px a button on a touch
+// screen, raised over a phone's handy bar), and below the findings pill's
+// place (reserved whether it shows or not, as it comes and goes without a
+// redraw). On a phone on its side the zoom column reaches up to the top
+// bar's row, so the key goes left of it (css/app.css), above the handy bar.
+// No room for the folded button: no key.
+const SIDEWAYS_MQ = '(max-height: 500px) and (max-width: 932px) and (pointer: coarse)';
+const PILL_ROOM = 44 + 8;
+function placeCheckKey(box) {
+    const pane = el('canvasContainer');
+    const ctl = pane && pane.querySelector(':scope > .zoom-ctl');
+    box.classList.remove('no-room');
+    if (!pane || !ctl || !ctl.offsetParent) { box.style.bottom = ''; box.style.maxHeight = ''; return; }
+    let bottom = pane.clientHeight - ctl.offsetTop + 8;
+    if (mqMatches(SIDEWAYS_MQ)) {
+        const hb = el('handyBar');
+        // Its row is kept while the bar is away (the drawer open), as the
+        // banners keep it (76px, css/app.css).
+        bottom = hb && hb.getClientRects().length ? Math.max(76, Math.round(pane.getBoundingClientRect().bottom - hb.getBoundingClientRect().top) + 8) : 76;
+    }
+    box.style.bottom = bottom + 'px';
+    const top = parseFloat(getComputedStyle(pane).getPropertyValue('--topbar-h')) || 48;
+    const room = pane.clientHeight - bottom - top - 12 - PILL_ROOM;
+    box.style.maxHeight = Math.max(44, room) + 'px';
+    if (room < 44) box.classList.add('no-room');
+}
+function renderCheckKey(force) {
+    const box = el('checkKey');
+    if (!box) return;
+    const drawn = new Set();
+    document.querySelectorAll('#layer-nodes .node-status').forEach((g) => drawn.add(g.getAttribute('data-look')));
+    const looks = KEY_ORDER.filter((lk) => drawn.has(lk));
+    box.hidden = !looks.length;
+    if (!looks.length) return;
+    if (_ck.keyOpen === undefined) _ck.keyOpen = keyOpen();
+    const open = _ck.keyOpen;
+    const lang = window.CarinoI18N && CarinoI18N.current ? CarinoI18N.current() : 'en';
+    const sig = `${looks.join()}|${lang}|${open ? 1 : 0}`;
+    if (force || box.dataset.sig !== sig) {
+        box.dataset.sig = sig;
+        box.classList.toggle('closed', !open);
+        const btn = el('checkKeyBtn'), list = el('checkKeyList');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.title = open ? t('Hide the monitoring key') : t('Show the monitoring key');
+        btn.setAttribute('aria-label', t('Monitoring key'));
+        btn.querySelector('.ck-key-title').textContent = t('Monitoring');
+        list.hidden = !open;
+        list.replaceChildren(...looks.map((lk) => {
+            const li = document.createElement('li');
+            li.className = 'ck-key-item';
+            li.dataset.look = lk;
+            const sw = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            sw.setAttribute('class', 'ck-key-sw'); sw.setAttribute('viewBox', '-10 -10 20 20');
+            sw.setAttribute('width', '18'); sw.setAttribute('height', '18'); sw.setAttribute('aria-hidden', 'true');
+            sw.appendChild(markGlyph(lk));
+            const word = document.createElement('span');
+            word.textContent = markWord(lk);
+            li.append(sw, word);
+            return li;
+        }));
+    }
+    placeCheckKey(box);
 }
 
 // What one check says now, in a line.
@@ -423,7 +529,7 @@ const warnOf = (s) => certWarn(s) || offsetWarn(s) || /^[0-9A-F]{4} stopped/.tes
 // A change from the app: kept, and the map and the open panel follow.
 function onStatuses(list) {
     (Array.isArray(list) ? list : []).forEach((s) => { if (s && s.key) _ck.status.set(s.key, s); });
-    const dots = state.nodes.map((n) => (Array.isArray(n.checks) && n.checks.length ? n.id + ':' + (nodeLook(n) || '') : '')).join('|');
+    const dots = dotsSig();
     if (dots !== _ck.dots) {
         _ck.dots = dots;
         clearTimeout(_ck.redraw);
@@ -1138,6 +1244,10 @@ async function changeRetention(days) {
 }
 
 (function wire() {
+    // The map key's ▾ (D470), and its place when the window changes size.
+    const keyBtn = el('checkKeyBtn');
+    if (keyBtn) keyBtn.addEventListener('click', () => setKeyOpen(!_ck.keyOpen));
+    window.addEventListener('resize', () => { const box = el('checkKey'); if (box && !box.hidden) placeCheckKey(box); });
     const body = el('checkBody');
     if (body) {
         body.addEventListener('change', onSectionInput);
@@ -1165,13 +1275,14 @@ async function changeRetention(days) {
 })();
 
 window.checkMarkEl = checkMarkEl;
+window.renderCheckKey = renderCheckKey;
 window.checksDocChanged = checksDocChanged;
 window.renderCheckSection = renderCheckSection;
 window.renderMonitorSettings = renderMonitorSettings;
 // The site monitors' states changed (js/monitors.js): the dots and the
 // open section follow.
 function redrawDots() {
-    const dots = state.nodes.map((n) => (Array.isArray(n.checks) && n.checks.length ? n.id + ':' + (nodeLook(n) || '') : '')).join('|');
+    const dots = dotsSig();
     if (dots !== _ck.dots) {
         _ck.dots = dots;
         clearTimeout(_ck.redraw);
@@ -1179,7 +1290,7 @@ function redrawDots() {
     }
 }
 function serverStatusChanged() {
-    const dots = state.nodes.map((n) => (Array.isArray(n.checks) && n.checks.length ? n.id + ':' + (nodeLook(n) || '') : '')).join('|');
+    const dots = dotsSig();
     if (dots !== _ck.dots) {
         _ck.dots = dots;
         clearTimeout(_ck.redraw);
@@ -1189,7 +1300,7 @@ function serverStatusChanged() {
 }
 window.TopoChecks = { state: _ck, hasHost, monitorPlan, monitorChains, refreshInfo, onStatuses, look, nodeLook, nowText,
     readMacs, checkNowSpecs, runCheckNow, watchHolder, holderLook, checkCardHtml, APP_RUNS_CHECKS, applyCheckField, loadHistory, quietItem, quietNow, quietUntil, QUIET_FOR, QUIET_WORDS, LOOK_WORDS, NOT_CHECKED_RULE,
-    monitorOn, live, watching, serverMode, protoLabel, warnOf, ownerOfSite,
+    monitorOn, live, watching, serverMode, protoLabel, warnOf, ownerOfSite, markLook, markWord, renderCheckKey, KEY_OPEN_KEY,
     dayBuckets, daySummary, quietUntil, pushPlan, firstCheckFor, labels, meOnMap, serverStatusChanged, statusesOf, redrawDots,
     pushPlanNow: () => { _ck.sent = ''; return pushPlan(true); } };
 })();

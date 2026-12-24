@@ -921,7 +921,7 @@ select.select option, select.input option, select.select optgroup { background: 
 .topo-svg { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; cursor: grab; touch-action: none; }
 /* What sits on the map is map to a finger: two there pinch the map, not the
    page (mapTouchStart, js/app.js, listens on them too); a tap is still a tap. */
-#canvasContainer > :is(.zoom-ctl, .topo-docbar, .topo-readonly, .topo-storage) { touch-action: none; }
+#canvasContainer > :is(.zoom-ctl, .ck-key, .topo-docbar, .topo-readonly, .topo-storage) { touch-action: none; }
 .topo-svg:active { cursor: grabbing; }
 .topo-svg.linking, .topo-svg.linking:active { cursor: crosshair; }
 .ann-editor { position: absolute; z-index: 40; outline: none; }
@@ -4185,6 +4185,47 @@ html.topo-locked body { overflow: hidden; }
 .ck-mons { margin: 8px 0 0; padding: 0; border: none; min-width: 0; }
 .ck-mons .ck-tick { min-height: 44px; display: flex; align-items: center; gap: 8px; }
 .site-mon-groups .set-row { min-height: 44px; }
+/* The monitoring key (js/checks.js renderCheckKey, D470): over the zoom
+   buttons on the right (its bottom and height are set from theirs, its top
+   kept below the findings pill's place), the corner nothing else takes (on
+   a phone on its side, left of the zoom column, below): the findings pill
+   and the toast are at the top, the document bar and the banners at the
+   bottom left. It is drawn as the map is, paper on the light map and the
+   map's own ink on the dark ones, so its swatches are the marks themselves. */
+.ck-key {
+    position: absolute; right: 16px; bottom: 236px; z-index: 10; display: flex; flex-direction: column; align-items: flex-end;
+    max-width: min(18rem, calc(100% - 32px)); overflow-y: auto; overscroll-behavior: contain;
+    background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    font-size: var(--fs-label);
+}
+.ck-key[hidden], .ck-key.no-room { display: none; }
+.ck-key-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; background: none; border: none; border-radius: 8px; cursor: pointer;
+    font: inherit; font-weight: 700; color: inherit;
+}
+.ck-key-btn:hover { color: var(--accent); }
+.ck-key-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ck-key-ico { flex: none; width: 9px; height: 9px; border: 2px solid currentColor; border-radius: 50%; }
+.ck-key-caret { font-size: var(--fs-micro); }
+.ck-key.closed .ck-key-title, .ck-key.closed .ck-key-caret { display: none; }
+.ck-key-list { align-self: stretch; margin: 0; padding: 0 10px 8px 8px; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.ck-key-list[hidden] { display: none; }
+.ck-key-item { display: flex; align-items: center; gap: 6px; line-height: 1.3; }
+.ck-key-sw { flex: none; }
+#canvasContainer.map-ink .ck-key { background: var(--mi-bg); color: var(--mi-fg); border-color: var(--mi-line); box-shadow: none; }
+.map-ink .ck-key-sw [stroke="#334155"] { stroke: var(--mi-fg); }
+.map-ink .ck-key-sw [stroke="#94a3b8"] { stroke: var(--mi-line); }
+.map-ink .ck-key-sw [stroke="#ffffff"] { stroke: var(--mi-bg); }
+.map-ink .ck-key-sw [fill="#ffffff"] { fill: var(--mi-bg); }
+body.table-view .ck-key, body.rack-view .ck-key { display: none !important; }
+@media (pointer: coarse) { .ck-key-btn { min-width: 44px; min-height: 44px; justify-content: center; } }
+@media print { .ck-key { display: none !important; } }
+/* A phone on its side: the zoom column reaches up to the top bar's row (as
+   for #conflictPill), so the key stands left of it, above the handy bar and
+   no wider than it (placeCheckKey sets its bottom and height). */
+@media (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+    .ck-key { right: 72px; max-width: min(18rem, var(--handy-w, 320px)); }
+}
 
 /* ---- The welcome (js/welcome.js, step 7l) ----
    One question per step in a modal over the landing; big choices, 44px

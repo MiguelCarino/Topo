@@ -160,7 +160,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('3.2 the tab shows the states and the outage', /Not answering since/.test(el('vmSection').textContent) && /Outages seen/.test(el('vmSection').textContent) && /Modem: not answering since/.test(el('vmSection').textContent),
        el('vmSection').textContent.slice(0, 400));
     ok('3.3 the map\'s dot follows the visit monitor', CK.nodeLook(getNode('mo')) === 'down' && CK.nodeLook(getNode('rt')) === 'cause' && !!CK.state && !!checkMarkEl(getNode('mo')));
-    ok('3.4 no dot on a device it does not check', checkMarkEl(getNode('sw')) === null);
+    ok('3.4 no dot on a device it does not check: the ring, no state (D470)', checkMarkEl(getNode('sw')).getAttribute('data-look') === 'configured');
     ok('3.5 no issue for the client: no incident, no log entry', show(state.incidents) === show(incidentsBefore) && state.log.length === logBefore);
     await wait(150);
     ok('3.6 nothing asked of the issues or the alarm, by any part of the page', !cmds().some((c) => /issue|alarm|notif/.test(c)) && !pageCmds.some((c) => /issue|alarm|notif/.test(c)), show(cmds().concat(pageCmds)));

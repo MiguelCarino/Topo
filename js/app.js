@@ -3010,7 +3010,7 @@ function mapTouchEnd(e) {
 // on them, css/app.css). A tap on their buttons is still a tap.
 // js/mobile.js hands its selection bar and connect banner to mapOverlay
 // itself, since it builds them after this runs.
-const MAP_OVERLAYS = '.zoom-ctl, #docBar, #readOnlyBanner, #storageBanner, #problemPickBanner, #incidentBanner, #providerStrip';
+const MAP_OVERLAYS = '.zoom-ctl, #checkKey, #docBar, #readOnlyBanner, #storageBanner, #problemPickBanner, #incidentBanner, #providerStrip';
 // Safari's own pinch (GestureEvent): on a Mac's trackpad it is how a pinch
 // arrives (no Ctrl-wheel), so it zooms the map about the pointer as the wheel
 // does; on an iPhone the fingers' touch events are already pinching
