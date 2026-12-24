@@ -59,7 +59,10 @@
 //                with a PoE draw), zone (a zone firewall, a device in a
 //                security zone; an interface row by its own zone, so
 //                -has:zone lists a firewall's unzoned interfaces), power (declared
-//                average watts of its own, v23; also watts, energy), history (any past value
+//                average watts of its own, v23; also watts, energy), check
+//                (answer checks of its own; also checks, monitored, D469),
+//                watch (a watched address is reached through it; also
+//                watched), history (any past value
 //                in this browser's address history, js/trail.js)
 //   zone:        a security zone by name (document v22): the firewall that
 //                has it, the interface in it, and the devices that lie in it
@@ -253,6 +256,10 @@ const Q_HAS = {
     zone: (n) => isZoneFirewall(n) || zonesHolding(n).length > 0,
     // Declared average power of its own (energy use, v23).
     power: (n) => canHoldPower(n) && asPowerW(n.powerW) !== undefined,
+    // Answer checks of its own (D469), and a watched address reached
+    // through it (doc.watch's `via`).
+    check: (n) => Array.isArray(n.checks) && n.checks.length > 0,
+    watch: (n) => (state.watch || []).some((w) => w && w.via === n.id),
     // Any past value in this browser's trail (js/trail.js): browser-local.
     history: (n) => qHasHistory(n)
 };
@@ -260,7 +267,7 @@ const Q_HAS = {
 const Q_HAS_LOCAL = ['history'];
 const Q_HAS_ALIAS = { zones: 'zone', findings: 'finding', problem: 'finding', warning: 'advisory', gw: 'gateway', address: 'ip', cables: 'cable', note: 'notes', groups: 'group',
     fw: 'os', firmware: 'os', guest: 'guests', 'wi-fi': 'wifi', wireless: 'wifi', radio: 'wifi', providers: 'provider',
-    watts: 'power', energy: 'power' };
+    watts: 'power', energy: 'power', checks: 'check', monitored: 'check', watched: 'watch' };
 const Q_HAS_LINK = {
     finding: (l) => !!qLinkSeverity(l),
     critical: (l) => qLinkSeverity(l) === 'bad',

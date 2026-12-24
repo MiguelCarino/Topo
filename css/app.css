@@ -4122,7 +4122,7 @@ html.topo-locked body { overflow: hidden; }
 .wt-simple .inc-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ck-now { margin: 0; font-size: var(--fs-sm); line-height: 1.4; overflow-wrap: anywhere; color: var(--text-sec); }
 .ck-now-down, .ck-now-flapping { color: var(--err); }
-.ck-now.ck-warn { color: var(--warn); }
+.ck-now.ck-warn, .ck-note.ck-warn { color: var(--warn); }
 .ck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ck-grid .select, .ck-grid .input { width: 100%; min-width: 0; }
 .ck-tick { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-sm); line-height: 1.4; cursor: pointer; }
