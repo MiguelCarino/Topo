@@ -58,9 +58,13 @@ window.addEventListener('load', () => { setTimeout(() => {
   ok('T (shifted) toggles trace off', state.settings.traceMode === false);
   showConfigTab('config');
 
-  key('2'); ok('2 opens the networks tab', vis('tabPanel-templates'));
-  key('3'); ok('3 opens the blocks tab', vis('tabPanel-blocks'));
-  key('1'); ok('1 opens the nodes tab', vis('tabPanel-nodes'));
+  // The library is on Shift and the physical key since D472 (js/paneltabs.js):
+  // e.key is the shifted symbol. A plain digit is a panel tab's number.
+  key('@', { code: 'Digit2', shiftKey: true }); ok('Shift+2 opens the networks tab', vis('tabPanel-templates'));
+  key('#', { code: 'Digit3', shiftKey: true }); ok('Shift+3 opens the blocks tab', vis('tabPanel-blocks'));
+  key('!', { code: 'Digit1', shiftKey: true }); ok('Shift+1 opens the nodes tab', vis('tabPanel-nodes'));
+  key('2'); ok('plain 2 shows the Diagnostics tab', activeConfigTab() === 'diagnostics' && vis('tabPanel-nodes'));
+  showConfigTab('config');
 
   // A goes to the Findings tab and back (the floating alert panel it used
   // to hide is gone: the findings are a rail tab, p2-report).

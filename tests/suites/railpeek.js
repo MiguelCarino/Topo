@@ -29,6 +29,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const icon = (id) => document.querySelector(`#railStripTabs [data-strip="${id}"]`);
   const canvasBox = () => document.getElementById('networkCanvas').getBoundingClientRect();
   const key = (k, target) => (target || document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const shiftKey = (k, code, target) => (target || document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code, shiftKey: true, bubbles: true, cancelable: true }));
   const stored = () => { try { return localStorage.getItem('topo-rail-collapsed'); } catch (e) { return 'n/a'; } };
   const N = (id, x, y, ip) => ({ id, type: 'pc', name: id.toUpperCase(), x, y, gw: '', dns: '', os: '', notes: '', nat: false, interfaces: [{ id: 'i1', name: 'eth0', ip }] });
   const at = (id) => {
@@ -50,7 +51,9 @@ window.addEventListener('load', () => { setTimeout(async () => {
     // ---- 1. The strip's icons ----
     const tabs = [...document.querySelectorAll('.topo-rail .cfg-tab')];
     ok('an icon per panel tab, and the library first', icon('library') && tabs.every((t) => !!icon(t.dataset.cfgtab)) && el('railStripTabs').firstElementChild === icon('library'));
-    ok('…with the tabs\' own words', icon('diagnostics').title === el('diagTabBtn').textContent.trim() && icon('diagnostics').getAttribute('aria-label') === icon('diagnostics').title, icon('diagnostics').title);
+    // …and its number (js/paneltabs.js, D472): the key works while collapsed.
+    ok('…with the tabs\' own words and number', icon('diagnostics').title === el('diagTabBtn').querySelector('.cfg-lbl').textContent.trim() + ' · 2'
+       && icon('diagnostics').getAttribute('aria-label') === icon('diagnostics').title && icon('diagnostics').getAttribute('aria-keyshortcuts') === '2', icon('diagnostics').title);
     const hiddenTab = tabs.find((t) => t.classList.contains('hidden'));
     ok('a hidden tab\'s icon is hidden', !hiddenTab || !shown(icon(hiddenTab.dataset.cfgtab)), hiddenTab && hiddenTab.dataset.cfgtab);
     const fc = el('findTabCount'), fcText = fc.textContent, fcClass = fc.className;
@@ -120,12 +123,12 @@ window.addEventListener('load', () => { setTimeout(async () => {
     await wait(30);
     ok('the next press is the map\'s again (it deselects)', state.selectedId === null);
 
-    // ---- 7. 1, 2, 3 ----
+    // ---- 7. Shift+1, Shift+2 (the library since D472) ----
     document.body.focus();
-    key('2', document.body); await wait(30);
-    ok('2 opens it on the library\'s Templates', TopoRail.peeking() && state.settings.libraryTab === 'templates' && shown(el('tabPanel-templates')) && icon('library').getAttribute('aria-pressed') === 'true');
-    key('1', document.body); await wait(30);
-    ok('1 on Nodes', TopoRail.peeking() && shown(el('tabPanel-nodes')));
+    shiftKey('@', 'Digit2', document.body); await wait(30);
+    ok('Shift+2 opens it on the library\'s Templates', TopoRail.peeking() && state.settings.libraryTab === 'templates' && shown(el('tabPanel-templates')) && icon('library').getAttribute('aria-pressed') === 'true');
+    shiftKey('!', 'Digit1', document.body); await wait(30);
+    ok('Shift+1 on Nodes', TopoRail.peeking() && shown(el('tabPanel-nodes')));
 
     // ---- 8. Fit ----
     const v = mapViewport();

@@ -281,7 +281,7 @@
             // What stays stuck over the top of the box: the drawer's header
             // and, under it, the panel tabs (each stuck at its own `top`).
             var sticky = 0;
-            box.querySelectorAll('.cfg-tabs, .rail-head').forEach(function (s) {
+            box.querySelectorAll('.cfg-bar, .rail-head').forEach(function (s) {
                 var cs = getComputedStyle(s);
                 if (cs.position === 'sticky' && s.offsetHeight) sticky = Math.max(sticky, (parseFloat(cs.top) || 0) + s.getBoundingClientRect().height);
             });
@@ -306,10 +306,11 @@
     window.showSelectionEditor = openSelectionEditor;
 
     // What stays stuck at the rail's top on a phone, the header and the panel
-    // tabs under it (one or two rows, by language and width), as
-    // --rail-sticky-h: css/app.css makes it the rail's scroll-padding-top, so
-    // every scrollIntoView and focus scroll in the drawer lands below them.
-    var cfgTabs = aside.querySelector('.rail-props .cfg-tabs');
+    // tabs under it (one row that scrolls sideways, and the head line naming
+    // the selection: .cfg-bar, D472), as --rail-sticky-h: css/app.css makes it
+    // the rail's scroll-padding-top, so every scrollIntoView and focus scroll
+    // in the drawer lands below them.
+    var cfgTabs = aside.querySelector('.rail-props .cfg-bar');
     function syncStickyH() {
         if (!MQ.matches) return;
         var h = railHead.offsetHeight + (cfgTabs ? cfgTabs.offsetHeight : 0);
@@ -784,7 +785,7 @@
             var box = nearScroller(cur);
             if (!box) break;
             var bb = box.getBoundingClientRect();
-            var top = Math.max(bb.top, vt) + stickyEdge(box, '.rail-head, .cfg-tabs, .tv-grid thead th:first-child, .rk-stable thead', true) + KB_PAD;
+            var top = Math.max(bb.top, vt) + stickyEdge(box, '.rail-head, .cfg-bar, .tv-grid thead th:first-child, .rk-stable thead', true) + KB_PAD;
             var bottom = Math.min(bb.bottom, vb) - stickyEdge(box, '.rpv-actions', false) - KB_PAD;
             var r = el.getBoundingClientRect(), d = 0;
             if (r.bottom > bottom) d = r.bottom - bottom;

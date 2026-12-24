@@ -45,7 +45,7 @@ restores the user's own choice. This is not saved, so it never overrides that ch
 |---|---|---|
 | **Docked** (default) | As today: 340px beside the map. | Default, or « / » / P. |
 | **Collapsed** | A ~44px strip down the left edge: », the palette, the panel tabs as icons, and the Findings count. | « or **P**. Saved per browser in one localStorage key. |
-| **Peek** (while collapsed) | The full rail slides over the map's left edge, with no scrim. The map behind it stays live and is not resized. | Asking for something that lives in the rail: a strip icon, **Enter** (edit the selection), A, T, W, 1/2/3, the Findings count. It closes on Esc, a click on empty map, or the strip's ». It is never saved. |
+| **Peek** (while collapsed) | The full rail slides over the map's left edge, with no scrim. The map behind it stays live and is not resized. | Asking for something that lives in the rail: a strip icon, **Enter** (edit the selection), A, T, W, a tab's number, Shift+1/2/3, the Findings count. It closes on Esc, a click on empty map, or the strip's ». It is never saved. |
 | **Drawer** (≤900px) | Unchanged: today's phone and tablet drawer. | ☰. |
 
 Rules that keep it predictable:
@@ -84,7 +84,7 @@ state and should land first:
 2. **Separate "open it once" from "pin it".** Today the only way to see the palette while
    something is selected is the fold row, which saves a lasting pin (`topo-lib-open`)
    without saying so. A plain click should open the library until the selection changes;
-   a separate 📌 pins it. Pressing 1/2/3 while the library is folded should unfold it:
+   a separate 📌 pins it. Pressing 1/2/3 (Shift+1/2/3 since D472) while the library is folded should unfold it:
    today they switch a tab nobody can see (js/app.js:3123-3125).
 3. **Where a selection came from.** A device clicked *on the map* while Findings, Subnets
    or Groups is showing switches the panel to Configuration. Today its editor stays

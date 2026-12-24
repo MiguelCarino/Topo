@@ -137,8 +137,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
     ok('one that lands in view moves nothing', json(state.camera) === cam0 && camNow !== cam0, json(state.camera));
 
     // ---- 6: the shortcut's name ----
-    const sc = SHORTCUTS.find((s) => s.keys.join() === '2');
-    ok('key 2 is named as its tab is', sc.label === 'Templates tab' && /^Templates/.test(document.querySelector('[data-tab="templates"]').textContent.trim()), sc.label);
+    const sc = SHORTCUTS.find((s) => s.label === 'Templates tab');
+    ok('Shift+2 is named as its tab is', sc.keys[sc.keys.length - 1] === '2' && sc.label === 'Templates tab' && /^Templates/.test(document.querySelector('[data-tab="templates"]').textContent.trim()), sc.label);
     const { has, locales } = window.CarinoI18N;
     locales.forEach((loc) => ok(`${loc} carries the string`, has(loc, 'Templates tab')));
   } catch (e) {

@@ -148,12 +148,17 @@ function bar(tab, before, sc, shown, total) {
         el.id = `scopeBar-${tab}`;
         el.className = 'scope-bar';
         el.dataset.scopeTab = tab;
-        el.innerHTML = '<span class="scope-text"></span><button type="button" class="link-btn scope-all"></button>';
+        el.innerHTML = '<span class="scope-text"></span><span class="scope-whole" hidden></span><button type="button" class="link-btn scope-all"></button>';
         el.querySelector('.scope-all').addEventListener('click', showAll);
         before.parentNode.insertBefore(el, before);
     }
     el.hidden = false;
     el.querySelector('.scope-text').textContent = barText(sc, shown, total);
+    // Nothing for the selection: how many the whole map has, on a line under
+    // the text, so Show all stays at the end of the first (D472).
+    const whole = el.querySelector('.scope-whole');
+    whole.hidden = shown !== 0;
+    whole.textContent = shown === 0 ? t('{total} on the whole map', { total }) : '';
     const all = el.querySelector('.scope-all');
     all.textContent = t('Show all');
     all.title = t('The whole list, until the selection changes');
@@ -179,5 +184,9 @@ function refresh() {
 }
 document.addEventListener('topo:selectionchange', () => { sync(); queueMicrotask(refresh); });
 
-window.TopoScope = { current, bar, showAll, refresh, shown, barText, TABS };
+// The group whose frame was picked, while its devices are the selection
+// (the panel's head line, js/paneltabs.js), or null.
+function pickedGroup() { sync(); return _scope && _scope.group ? groupById(_scope.group) : null; }
+
+window.TopoScope = { current, bar, showAll, refresh, shown, barText, pickedGroup, TABS };
 })();

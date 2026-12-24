@@ -242,9 +242,11 @@
                 <button id="libPinBtn" type="button" class="lib-pin-btn hidden" aria-pressed="false" data-i18n-aria-label aria-label="Keep open"><span aria-hidden="true">📌</span></button>
             </div>
             <div class="lib-tabs" id="libraryTabs" role="tablist">
-                <button data-tab="nodes" class="lib-tab" role="tab">Nodes <span class="lib-key" data-adv>1</span></button>
-                <button data-tab="templates" class="lib-tab" role="tab">Templates <span class="lib-key" data-adv>2</span></button>
-                <button data-tab="blocks" class="lib-tab" role="tab" data-adv>Blocks <span class="lib-key" data-adv>3</span></button>
+                <!-- Shift+1, Shift+2, Shift+3 (1 and 2 in the reduced views); the
+                     caps are written by TopoTabs.sync (js/paneltabs.js, D472). -->
+                <button data-tab="nodes" class="lib-tab" role="tab" type="button">Nodes <span class="kbd lib-key" aria-hidden="true"></span></button>
+                <button data-tab="templates" class="lib-tab" role="tab" type="button">Templates <span class="kbd lib-key" aria-hidden="true"></span></button>
+                <button data-tab="blocks" class="lib-tab" role="tab" type="button" data-adv>Blocks <span class="kbd lib-key" aria-hidden="true"></span></button>
             </div>
 
             <div class="rail-lib">
@@ -271,7 +273,7 @@
                          `example` rows, js/data.js): collapsed, so the list a person
                          chooses from is short, and nothing is lost. -->
                     <details id="exampleTemplates" class="rail-subsec tpl-examples">
-                        <summary id="exampleTemplatesSummary" class="rail-sub">Examples</summary>
+                        <summary id="exampleTemplatesSummary" class="rail-sub fold-sum">Examples</summary>
                         <div id="exampleTemplateList" class="lib-list"></div>
                     </details>
                     <!-- The Full Showcase, after everything: one version only. -->
@@ -279,7 +281,7 @@
                     <div id="userTemplateSection" class="hidden rail-subsec">
                         <!-- Templates are library cards flagged as such (js/library.js);
                              this used to be a second store, also titled "My networks". -->
-                        <h3 class="rail-sub" data-i18n>My templates</h3>
+                        <h3 class="rail-sub rail-sec flush" data-i18n>My templates</h3>
                         <div id="userTemplateList" class="lib-list"></div>
                     </div>
                 </div>
@@ -292,7 +294,7 @@
                     <p class="rail-note" data-i18n>A saved selection. It goes in beside what you have, moved to the next free subnet.</p>
                     <button id="saveBlockBtn" type="button" class="btn add-devices-btn" data-i18n>Save the selection as a block</button>
                     <div id="userBlockSection" class="hidden rail-subsec">
-                        <h3 class="rail-sub" data-i18n>My blocks</h3>
+                        <h3 class="rail-sub rail-sec flush" data-i18n>My blocks</h3>
                         <div id="userBlockList" class="lib-list"></div>
                     </div>
                     <div id="blockList" class="lib-list"></div>
@@ -300,52 +302,62 @@
             </div>
 
             <div class="rail-props">
-                <!-- Configuration is the primary tab; Node Diagnostics is secondary. -->
-                <div class="cfg-tabs" role="tablist" data-i18n-aria-label aria-label="Selection panel">
-                    <button id="configTabBtn" class="cfg-tab" data-cfgtab="config" role="tab" aria-selected="true" data-i18n>Configuration</button>
-                    <button id="diagTabBtn" data-adv class="cfg-tab" data-cfgtab="diagnostics" role="tab" aria-selected="false" data-i18n>Diagnostics</button>
+                <!-- Panel tabs, numbered 1-9 for the keyboard (js/paneltabs.js, D472); the ones that come and go are last.
+                     Configuration is the primary tab; the line under the strip
+                     (#cfgHead) names what is selected. -->
+                <div class="cfg-bar">
+                <div id="cfgTabs" class="cfg-tabs" role="tablist" data-i18n-aria-label aria-label="Selection panel">
+                    <button id="configTabBtn" class="cfg-tab" data-cfgtab="config" role="tab" type="button" aria-selected="true"><span class="kbd cfg-key" aria-hidden="true">1</span><span class="cfg-lbl" data-i18n>Configuration</span></button>
+                    <button id="diagTabBtn" data-adv class="cfg-tab" data-cfgtab="diagnostics" role="tab" type="button" aria-selected="false"><span class="kbd cfg-key" aria-hidden="true">2</span><span class="cfg-lbl" data-i18n>Diagnostics</span></button>
                     <!-- The declared networks (R7). Called Subnets because the
                          library's tab of whole saved networks is already
                          "Networks". Technical vocabulary: English, no data-i18n. -->
-                    <button id="netTabBtn" data-adv class="cfg-tab" data-cfgtab="networks" role="tab" aria-selected="false">Subnets</button>
+                    <button id="netTabBtn" data-adv class="cfg-tab" data-cfgtab="networks" role="tab" type="button" aria-selected="false"><span class="kbd cfg-key" aria-hidden="true">3</span><span class="cfg-lbl">Subnets</span></button>
                     <!-- Where devices sit: buildings, floors, rooms, racks
                          (doc.groups, js/groups.js). A plain word, so
                          translated, unlike Subnets. -->
-                    <button id="groupTabBtn" data-adv class="cfg-tab" data-cfgtab="groups" role="tab" aria-selected="false" data-i18n>Groups</button>
-                    <!-- The Wi-Fi networks (doc.wifi, js/wifi.js), offered
-                         only while the network has an AP, a wireless link or
-                         a Wi-Fi network. Technical vocabulary: English. -->
-                    <button id="wifiTabBtn" data-adv class="cfg-tab hidden" data-cfgtab="wifi" role="tab" aria-selected="false">Wi-Fi</button>
+                    <button id="groupTabBtn" data-adv class="cfg-tab" data-cfgtab="groups" role="tab" type="button" aria-selected="false"><span class="kbd cfg-key" aria-hidden="true">4</span><span class="cfg-lbl" data-i18n>Groups</span></button>
                     <!-- Who is responsible for what (doc.providers,
                          js/providers.js): the ISP, IT support, the alarm
                          company. A plain word, so translated. -->
-                    <button id="providerTabBtn" data-adv class="cfg-tab" data-cfgtab="providers" role="tab" aria-selected="false" data-i18n>Providers</button>
+                    <button id="providerTabBtn" data-adv class="cfg-tab" data-cfgtab="providers" role="tab" type="button" aria-selected="false"><span class="kbd cfg-key" aria-hidden="true">5</span><span class="cfg-lbl" data-i18n>Providers</span></button>
                     <!-- The watched addresses (doc.watch, js/watch.js, D371-D374):
                          addresses checked beside the devices. A plain word, so translated. -->
-                    <button id="watchTabBtn" data-adv class="cfg-tab" data-cfgtab="watch" role="tab" aria-selected="false" data-i18n>Watched</button>
+                    <button id="watchTabBtn" data-adv class="cfg-tab" data-cfgtab="watch" role="tab" type="button" aria-selected="false"><span class="kbd cfg-key" aria-hidden="true">6</span><span class="cfg-lbl" data-i18n>Watched</span></button>
                     <!-- The findings of the whole map (js/diagnostics.js, "The
                          Findings tab"), docked here instead of floating over
                          the canvas. A plain word, so translated; the count is
                          the open findings, accepted ones left out. -->
-                    <button id="findTabBtn" data-adv class="cfg-tab" data-cfgtab="findings" role="tab" aria-selected="false"><span data-i18n>Findings</span> <span id="findTabCount" class="cfg-count hidden"></span></button>
+                    <button id="findTabBtn" data-adv class="cfg-tab" data-cfgtab="findings" role="tab" type="button" aria-selected="false"><span class="kbd cfg-key" aria-hidden="true">7</span><span class="cfg-lbl" data-i18n>Findings</span> <span id="findTabCount" class="cfg-count hidden"></span></button>
+                    <!-- The Wi-Fi networks (doc.wifi, js/wifi.js), offered
+                         only while the network has an AP, a wireless link or
+                         a Wi-Fi network. Technical vocabulary: English. -->
+                    <button id="wifiTabBtn" data-adv class="cfg-tab hidden" data-cfgtab="wifi" role="tab" type="button" aria-selected="false"><span class="kbd cfg-key" aria-hidden="true">8</span><span class="cfg-lbl">Wi-Fi</span></button>
                     <!-- The problem reports and their visits (js/incidents.js,
                          docs/SCOPE.md step 4): Send again, Mark fixed, Reopen.
                          Shown once the network has a report; the count is the
                          ones not closed. Translated: the client reads it. -->
-                    <button id="incTabBtn" data-adv class="cfg-tab hidden" data-cfgtab="incidents" role="tab" aria-selected="false"><span data-i18n>Problems</span> <span id="incTabCount" class="cfg-count hidden"></span></button>
+                    <button id="incTabBtn" data-adv class="cfg-tab hidden" data-cfgtab="incidents" role="tab" type="button" aria-selected="false"><span class="kbd cfg-key" aria-hidden="true">9</span><span class="cfg-lbl" data-i18n>Problems</span> <span id="incTabCount" class="cfg-count hidden"></span></button>
                     <!-- Provider mode only (js/providermode.js): the problem
-                         report in hand. Translated: the provider reads it. -->
-                    <button id="visitTabBtn" class="cfg-tab" data-cfgtab="visit" role="tab" aria-selected="false" data-i18n>Problem report</button>
+                         report in hand. Translated: the provider reads it. No
+                         number, and a row of its own under the numbered ones. -->
+                    <button id="visitTabBtn" class="cfg-tab" data-cfgtab="visit" role="tab" type="button" aria-selected="false"><span class="cfg-lbl" data-i18n>Problem report</span></button>
+                </div>
+                <!-- What the panel shows is about (TopoTabs.syncHead): a
+                     device's name, "3 devices", "Whole network". Not a live
+                     region itself, since a rename redraws it on each key:
+                     #cfgHeadLive says it once per new subject. -->
+                <div id="cfgHead" class="cfg-head"><span id="cfgHeadSubj" class="cfg-head-subj"></span><span id="cfgHeadLive" class="sr-only" aria-live="polite"></span></div>
                 </div>
 
-                <div id="cfgPanel-config" class="cfg-panel">
+                <div id="cfgPanel-config" role="tabpanel" aria-labelledby="configTabBtn" class="cfg-panel">
                 <div id="noSelectionPane" data-i18n class="rail-empty">Select a node or link to configure.</div>
                 <!-- This network (docs/SCOPE.md D467; js/ui.js renderNetworkOverview):
                      with nothing selected, the editors of the network's own data,
                      moved out of the Export menu, each with what it holds. Full
                      editor only; shown and hidden with #noSelectionPane. -->
                 <section id="networkOverviewPane" class="net-overview hidden" data-adv aria-labelledby="netOverviewTitle">
-                    <h3 id="netOverviewTitle" class="net-ov-title" data-i18n>This network</h3>
+                    <h3 id="netOverviewTitle" class="net-ov-title rail-sec" data-i18n>This network</h3>
                     <div class="net-ov-row">
                         <span class="net-ov-k" data-i18n>Security</span>
                         <div class="net-ov-acts">
@@ -381,20 +393,20 @@
                      A mixed set offers only Delete and a way to make it one
                      kind (plan 3.1). Plain language, so translated. -->
                 <div id="multiSelectionPane" class="hidden sel-multi">
-                    <h2 class="rail-title" data-i18n>Selected</h2>
+                    <h2 class="rail-title rail-sec" data-i18n>Selected</h2>
                     <dl id="selCounts" class="sel-counts"></dl>
-                    <div id="selOnlyRow" class="sel-only hidden">
-                        <button id="selOnlyNodesBtn" type="button" class="rail-btn" data-i18n>Select only devices</button>
-                        <button id="selOnlyLinksBtn" type="button" class="rail-btn" data-i18n>Select only cables</button>
+                    <div id="selOnlyRow" class="sel-only btn-pair hidden">
+                        <button id="selOnlyNodesBtn" type="button" class="btn btn-rail" data-i18n>Select only devices</button>
+                        <button id="selOnlyLinksBtn" type="button" class="btn btn-rail" data-i18n>Select only cables</button>
                     </div>
                     <!-- A finger has no Shift: on touch the second line shows
                          instead (css/app.css, pointer: coarse), for the selection
                          bar's Select more (js/mobile.js, Mobile batch 2). -->
                     <!-- Copy and Duplicate (js/copy.js): the selected devices and
                          the cables between them. Hidden for a set of cables only. -->
-                    <div id="selCopyRow" class="sel-only">
-                        <button id="selCopyBtn" type="button" class="rail-btn" data-i18n data-i18n-title title="Copy the selected devices and the cables between them (Ctrl+C); Ctrl+V pastes them">Copy</button>
-                        <button id="selDuplicateBtn" type="button" class="rail-btn" data-i18n data-i18n-title title="Make a copy of the selected devices beside them (Ctrl+D)">Duplicate</button>
+                    <div id="selCopyRow" class="sel-only btn-pair">
+                        <button id="selCopyBtn" type="button" class="btn btn-rail" data-i18n data-i18n-title title="Copy the selected devices and the cables between them (Ctrl+C); Ctrl+V pastes them">Copy</button>
+                        <button id="selDuplicateBtn" type="button" class="btn btn-rail" data-i18n data-i18n-title title="Make a copy of the selected devices beside them (Ctrl+D)">Duplicate</button>
                     </div>
                     <p class="rail-note hint-fine" data-i18n>Shift-click adds or removes one. Esc clears the selection.</p>
                     <p class="rail-note hint-coarse" data-i18n>Tap devices to add or remove them.</p>
@@ -406,7 +418,7 @@
                          are technical vocabulary and stay English; the
                          sentences are translated. -->
                     <div id="bulkPanel" class="bulk hidden" data-adv>
-                        <h3 class="bulk-title" data-i18n>Change all of them</h3>
+                        <h3 class="bulk-title rail-sec" data-i18n>Change all of them</h3>
                         <div id="bulkTabs" class="tabbar bulk-tabs" role="tablist">
                             <button type="button" class="tabbtn active" data-bulk="set" role="tab" aria-selected="true" data-i18n>Set fields</button>
                             <button type="button" class="tabbtn" data-bulk="rename" role="tab" aria-selected="false" data-i18n>Rename</button>
@@ -513,12 +525,12 @@
                         </div>
                         <button id="bulkPreviewBtn" type="button" class="btn btn-primary bulk-go" data-i18n>Preview</button>
                     </div>
-                    <button id="printLabelsBtn" type="button" class="rail-btn" data-adv data-i18n>Print labels</button>
+                    <button id="printLabelsBtn" type="button" class="btn btn-rail" data-adv data-i18n>Print labels</button>
                     <!-- Locate's print sheet (js/locate.js printLocate): where each
                          selected device is plugged in, one block per device.
                          Hidden while the set holds no device (renderSelection). -->
-                    <button id="printLocateBtn" type="button" class="rail-btn" data-adv data-i18n>Print where they are plugged in</button>
-                    <button id="deleteSelectionBtn" type="button" class="rail-btn danger" data-i18n>Delete Selected</button>
+                    <button id="printLocateBtn" type="button" class="btn btn-rail" data-adv data-i18n>Print where they are plugged in</button>
+                    <button id="deleteSelectionBtn" type="button" class="btn btn-rail btn-danger" data-i18n>Delete Selected</button>
                 </div>
 
                 <div id="propertiesPane" class="hidden">
@@ -528,7 +540,7 @@
                     </div>
 
                     <div id="linkProps" data-adv class="hidden prop-sec">
-                        <label class="prop-lbl accent" for="propAttachment">VM Attachment Type</label>
+                        <label class="rail-sec" for="propAttachment">VM Attachment Type</label>
                         <select id="propAttachment" class="select">
                             <option value="bridged">Bridged (Routed by Host)</option>
                             <option value="passthrough">PCI Passthrough (Direct L2)</option>
@@ -537,13 +549,13 @@
                     </div>
 
                     <div id="linkPortProps" data-adv class="hidden prop-sec">
-                        <label class="prop-lbl accent">Plugged Into</label>
+                        <label class="rail-sec">Plugged Into</label>
                         <div id="linkPortBody" class="port-ends"></div>
                         <p class="rail-note" data-i18n>Pick the interface this link uses on each end. Occupied ports are marked — you can still pick one, and the node will flag the conflict.</p>
                     </div>
 
                     <div id="linkMediumProps" class="hidden prop-sec">
-                        <label class="prop-lbl accent" id="linkMediumLabel" for="propMedium">Link Material</label>
+                        <label class="rail-sec" id="linkMediumLabel" for="propMedium">Link Material</label>
                         <select id="propMedium" class="select">
                             <option value="utp" data-simple="Network cable">UTP (Solid Gray)</option>
                             <option value="fiber" data-simple="Fiber cable">Fiber Optic (Solid Cyan)</option>
@@ -561,7 +573,7 @@
                     <!-- A way out to the internet: the primary one or a back-up
                          (link.uplink, v21, D443). Offered on a link into a cloud. -->
                     <div id="linkUplinkProps" class="hidden prop-sec">
-                        <label class="prop-lbl accent" for="propUplink" data-i18n>Way out</label>
+                        <label class="rail-sec" for="propUplink" data-i18n>Way out</label>
                         <select id="propUplink" class="select">
                             <option value="" data-i18n>Not said</option>
                             <option value="primary" data-i18n>Primary</option>
@@ -573,7 +585,7 @@
                     <!-- Who is responsible for the run (link.provider,
                          js/providers.js): the carrier of a circuit. -->
                     <div id="linkProviderProps" data-adv class="hidden prop-sec">
-                        <label class="prop-lbl" for="propLinkProvider" data-i18n>Providers</label>
+                        <label class="rail-sec" for="propLinkProvider" data-i18n>Providers</label>
                         <div id="propLinkProviderChips" class="pv-chips"></div>
                         <select id="propLinkProvider" class="select"></select>
                     </div>
@@ -605,10 +617,10 @@
                             <div class="prop-headrow">
                                 <label class="prop-lbl">Interfaces (Port & IP)</label>
                                 <div class="prop-links">
-                                    <button id="bondIfaceBtn" class="link-btn hidden" data-i18n-title title="Fold every wired NIC into one bond: one MAC, one address">⇄ Bond NICs</button>
-                                    <button id="addMacBtn" class="link-btn quiet" data-i18n-title title="Show the hardware address and the VLANs under each interface — paste a MAC and it is decoded">+ MAC / VLAN</button>
-                                    <button id="addZoneBtn" class="link-btn quiet hidden" aria-pressed="false" data-i18n-title title="Show the security zone of each interface: this device as a zone-based firewall">+ Zone</button>
-                                    <button id="addIfaceBtn" class="link-btn">+ Add Interface</button>
+                                    <button id="bondIfaceBtn" type="button" class="link-btn hidden" data-i18n-title title="Fold every wired NIC into one bond: one MAC, one address">⇄ Bond NICs</button>
+                                    <button id="addMacBtn" type="button" class="link-btn quiet" data-i18n-title title="Show the hardware address and the VLANs under each interface — paste a MAC and it is decoded">+ MAC / VLAN</button>
+                                    <button id="addZoneBtn" type="button" class="link-btn quiet hidden" aria-pressed="false" data-i18n-title title="Show the security zone of each interface: this device as a zone-based firewall">+ Zone</button>
+                                    <button id="addIfaceBtn" type="button" class="link-btn">+ Add Interface</button>
                                 </div>
                             </div>
                             <div id="ifaceListContainer" class="if-list"></div>
@@ -628,7 +640,7 @@
                                 <!-- Which network a blank gateway / DNS comes from
                                      (refreshInheritance, js/ui.js). -->
                                 <p id="inheritNote" class="rail-note hidden"></p>
-                                <button id="jumpGwBtn" class="rail-btn hidden">⏭️ Jump to Gateway</button>
+                                <button id="jumpGwBtn" type="button" class="btn btn-rail hidden" data-i18n>Jump to gateway</button>
                             </div>
                         </div>
                         <label id="natRow" class="hidden prop-check" data-i18n-title title="NAT hides this device's private (inside) subnets from the WAN side — only the gateway itself is reachable from outside.">
@@ -641,7 +653,7 @@
                              of this browser). Its summary says what is set while it
                              is closed. Not on a cloud, a VM or a container. -->
                         <details id="powerGroup" class="asset-group power-group hidden">
-                            <summary class="asset-sum"><span data-i18n>Power draw</span><span id="powerSummary" class="asset-sum-note"></span></summary>
+                            <summary class="asset-sum fold-sum"><span data-i18n>Power draw</span><span id="powerSummary" class="asset-sum-note"></span></summary>
                         <!-- PoE (document v16, js/ui.js renderPoeDraw): what this
                              device draws from its cable, in watts or as a class
                              ("class 4"). Not on a cloud, a VM or a container. -->
@@ -672,7 +684,7 @@
                              a per-node "Network config file" checkbox (netcfg) that revealed
                              this link; now the link is simply offered on the host types,
                              derived from the fields above. docs/netplan-bridge-design.md -->
-                        <a id="openNetcfgBtn" target="_blank" rel="noopener" class="hidden rail-btn" data-i18n-title title="Opens netplan.carino.systems pre-filled from this device (netplan / systemd-networkd / NetworkManager). Review the guessed fields before applying anything.">⚙️ Open in Netplan ↗</a>
+                        <a id="openNetcfgBtn" target="_blank" rel="noopener" class="hidden btn btn-rail" data-i18n-title title="Opens netplan.carino.systems pre-filled from this device (netplan / systemd-networkd / NetworkManager). Review the guessed fields before applying anything.">⚙️ Open in Netplan ↗</a>
 
                         <!-- Inter-site link. A cloud is already this codebase's
                              "something outside this drawing", and naming one after
@@ -685,7 +697,7 @@
                             <label class="prop-lbl" for="propSiteRef" data-i18n-title title="Say that this cloud stands for another network in your binder, so the estate report can draw the link between them.">Stands for another site</label>
                             <select id="propSiteRef" class="select"></select>
                             <p id="siteRefHint" class="hidden rail-note"></p>
-                            <button id="openSiteRefBtn" type="button" class="hidden rail-btn"></button>
+                            <button id="openSiteRefBtn" type="button" class="hidden btn btn-rail"></button>
                         </div>
                     </div>
 
@@ -711,7 +723,7 @@
                              the full editor, below. -->
                         <div id="reachRow" class="reach-row hidden"></div>
                         <details id="assetGroup" class="asset-group" data-adv open>
-                            <summary class="asset-sum"><span data-i18n>Asset</span><span id="assetSummary" class="asset-sum-note"></span></summary>
+                            <summary class="asset-sum fold-sum"><span data-i18n>Asset</span><span id="assetSummary" class="asset-sum-note"></span></summary>
                             <div class="prop-grid">
                                 <div>
                                     <!-- Use: writes the vendor the MACs suggest (the
@@ -807,8 +819,8 @@
                                 <!-- Who is responsible for it (node.provider,
                                      js/providers.js); unset, the note says
                                      whose it is through its group or host. -->
-                                <div class="span2">
-                                    <label class="prop-lbl" for="propProvider" data-i18n>Providers</label>
+                                <div class="span2 prop-sec">
+                                    <label class="rail-sec" for="propProvider" data-i18n>Providers</label>
                                     <div id="propProviderChips" class="pv-chips"></div>
                                     <select id="propProvider" class="select"></select>
                                     <p id="providerNote" class="rail-note grp-path hidden"></p>
@@ -873,13 +885,13 @@
                              later, History); its open state is remembered in this
                              browser. Full editor only. Key W opens it. -->
                         <details id="locateGroup" class="asset-group locate-group" data-adv>
-                            <summary class="asset-sum"><span data-i18n>Locate</span><span id="locateSummary" class="asset-sum-note"></span></summary>
+                            <summary class="asset-sum fold-sum"><span data-i18n>Locate</span><span id="locateSummary" class="asset-sum-note"></span></summary>
                             <div id="locateBody" class="locate-body"></div>
                         </details>
                         <!-- The ways in and the device's own picture (js/reach.js;
                              docs/SCOPE.md D442, D446). Never a password or a key. -->
                         <details id="reachGroup" class="asset-group reach-group" data-adv>
-                            <summary class="asset-sum"><span data-i18n>Reach it</span><span id="reachSummary" class="asset-sum-note"></span></summary>
+                            <summary class="asset-sum fold-sum"><span data-i18n>Reach it</span><span id="reachSummary" class="asset-sum-note"></span></summary>
                             <div id="reachList" class="reach-list"></div>
                             <button type="button" id="reachAddBtn" class="link-btn" data-i18n>+ Add a way in</button>
                             <p class="rail-note" data-i18n>Opens your own program at this device's address. Topo keeps no password and no key.</p>
@@ -909,7 +921,7 @@
                              Locate, History); its open state is remembered in
                              this browser. Full editor only. -->
                         <details id="historyGroup" class="asset-group history-group" data-adv>
-                            <summary class="asset-sum"><span data-i18n>History</span><span id="historySummary" class="asset-sum-note"></span></summary>
+                            <summary class="asset-sum fold-sum"><span data-i18n>History</span><span id="historySummary" class="asset-sum-note"></span></summary>
                             <div id="historyBody" class="hist-body"></div>
                         </details>
                         <!-- Address history in plain words (the owner, 2026-11-05):
@@ -925,7 +937,7 @@
                              edited, with a line saying only a monitoring desktop
                              app runs them (D427). -->
                         <details id="checkGroup" class="asset-group check-group" data-adv hidden>
-                            <summary class="asset-sum"><span data-i18n>Answer checks</span><span id="checkSummary" class="asset-sum-note"></span></summary>
+                            <summary class="asset-sum fold-sum"><span data-i18n>Answer checks</span><span id="checkSummary" class="asset-sum-note"></span></summary>
                             <div id="checkBody" class="ck-body"></div>
                         </details>
                         <!-- The Simple views: this device's problems not closed
@@ -967,16 +979,18 @@
                     <div class="prop-foot">
                         <!-- Tag + QR for a device, the label for a cable
                              (printAssetLabels, js/assets.js). -->
-                        <button id="printLabelBtn" type="button" data-adv class="rail-btn" data-i18n>Print label</button>
+                        <div class="btn-pair">
+                        <button id="printLabelBtn" type="button" data-adv class="btn btn-rail" data-i18n>Print label</button>
                         <!-- What would go dark without it (js/whatif.js, D438):
                              a device or a cable. Its words are set there. -->
-                        <button id="whatIfBtn" type="button" class="rail-btn hidden" aria-pressed="false">What if this fails?</button>
-                        <button id="deleteElementBtn" data-i18n class="rail-btn danger">Delete Selected</button>
+                        <button id="whatIfBtn" type="button" class="btn btn-rail hidden" aria-pressed="false">What if this fails?</button>
+                        </div>
+                        <button id="deleteElementBtn" type="button" data-i18n class="btn btn-rail btn-danger">Delete Selected</button>
                     </div>
                 </div>
                 </div>
 
-                <div id="cfgPanel-diagnostics" data-adv class="cfg-panel hidden">
+                <div id="cfgPanel-diagnostics" role="tabpanel" aria-labelledby="diagTabBtn" data-adv class="cfg-panel hidden">
                     <!-- Trace: everything the selected device can reach, optionally
                          only what answers on a port. The controls mirror
                          state.settings (traceMode, tracePort, tracePortOn, traceVlan) and are
@@ -989,7 +1003,7 @@
                         <div class="prop-headrow">
                             <label class="prop-check" data-i18n-title title="Trace reachable network paths from the selected node">
                                 <input type="checkbox" id="toggleTrace">
-                                <span class="prop-lbl accent">Trace</span>
+                                <span class="rail-sec flush">Trace</span>
                             </label>
                             <span id="traceStatus" class="cs-trace-status">Trace off</span>
                         </div>
@@ -1011,9 +1025,12 @@
                         </div>
                     </div>
                     <div id="diagNoSelection" class="rail-empty" data-i18n>Select a node to see its diagnostics.</div>
+                    <!-- One cable selected: a button for each end's checks
+                         (js/diagnostics.js renderCableEndsDiagnostics, D472). -->
+                    <div id="diagCableEnds" class="diag-ends hidden"></div>
                     <div id="nodeDiagnosticsPanel" class="hidden">
                         <div class="prop-headrow">
-                            <h3 class="rail-sub" data-i18n>Node diagnostics</h3>
+                            <h3 class="rail-sub rail-sec flush" data-i18n>Node diagnostics</h3>
                             <span id="nodeDiagnosticsSummary" class="diag-pill">Idle</span>
                         </div>
                         <div id="nodeDiagnosticsBody" class="diag-list"></div>
@@ -1022,7 +1039,7 @@
                          row each with its worst level; a row selects it. -->
                     <div id="diagDevicesPanel" class="hidden">
                         <div class="prop-headrow">
-                            <h3 id="diagDevicesTitle" class="rail-sub"></h3>
+                            <h3 id="diagDevicesTitle" class="rail-sub rail-sec flush"></h3>
                         </div>
                         <ul id="diagDevicesList" class="diag-devs"></ul>
                     </div>
@@ -1032,7 +1049,7 @@
                      its size, use and next free address, its gateway and DNS
                      (which every member without its own inherits), Renumber
                      and the zone. Built by js/networks.js. -->
-                <div id="cfgPanel-networks" data-adv class="cfg-panel hidden">
+                <div id="cfgPanel-networks" role="tabpanel" aria-labelledby="netTabBtn" data-adv class="cfg-panel hidden">
                     <div class="prop-headrow net-toolbar">
                         <label class="prop-check" data-i18n-title title="Draw each subnet's zone on the canvas. Off hides them all; each subnet can also be set to always or never draw.">
                             <input type="checkbox" id="subnetZonesToggle">
@@ -1049,7 +1066,7 @@
                      it (and below it), Select members, Edit (name, kind,
                      parent, and a rack's height), + Inside and Delete. Built
                      by js/groups.js. -->
-                <div id="cfgPanel-groups" data-adv class="cfg-panel hidden">
+                <div id="cfgPanel-groups" role="tabpanel" aria-labelledby="groupTabBtn" data-adv class="cfg-panel hidden">
                     <div class="prop-headrow net-toolbar">
                         <p id="groupIntro" class="rail-note grp-intro" data-i18n>Where devices sit: buildings, floors, rooms and racks.</p>
                         <button id="addGroupBtn" type="button" class="link-btn" data-i18n>+ Group</button>
@@ -1062,7 +1079,7 @@
                      clients; Select clients, Edit, Delete; the usual three
                      as one click each while there are none. No passphrase,
                      ever. Built by js/wifi.js. -->
-                <div id="cfgPanel-wifi" data-adv class="cfg-panel hidden">
+                <div id="cfgPanel-wifi" role="tabpanel" aria-labelledby="wifiTabBtn" data-adv class="cfg-panel hidden">
                     <div class="prop-headrow net-toolbar">
                         <p class="rail-note grp-intro" data-i18n>The networks the access points broadcast. No passphrase is kept: a network travels in files and links.</p>
                         <button id="addWifiBtn" type="button" class="link-btn" data-i18n>+ Wi-Fi network</button>
@@ -1074,7 +1091,7 @@
                      provides, how to reach it and what it is responsible for;
                      Select what it covers, Edit, Delete. Built by
                      js/providers.js. -->
-                <div id="cfgPanel-providers" data-adv class="cfg-panel hidden">
+                <div id="cfgPanel-providers" role="tabpanel" aria-labelledby="providerTabBtn" data-adv class="cfg-panel hidden">
                     <div class="prop-headrow net-toolbar">
                         <p class="rail-note grp-intro" data-i18n>Who is responsible for what, and how to reach them.</p>
                         <button id="addProviderBtn" type="button" class="link-btn" data-i18n>+ Provider</button>
@@ -1085,14 +1102,16 @@
                 <!-- The watched addresses (doc.watch): one row each with its state
                      (only while one is known), what an outage does, its checks;
                      Edit, Add to the map, Quiet for…, Delete. js/watch.js. -->
-                <div id="cfgPanel-watch" data-adv class="cfg-panel hidden">
+                <div id="cfgPanel-watch" role="tabpanel" aria-labelledby="watchTabBtn" data-adv class="cfg-panel hidden">
                     <div class="prop-headrow net-toolbar">
                         <p class="rail-note grp-intro" data-i18n>Topo checks only what you ask it to. Anything not checked has no state.</p>
                         <!-- A page with no desktop app behind it (js/watch.js, D427). -->
                         <p class="rail-note grp-intro" id="watchAppOnly" data-i18n hidden>Only a Topo desktop app that monitors this network runs these checks. This page never checks.</p>
-                        <button id="addWatchBtn" type="button" class="link-btn" data-i18n>+ Address</button>
-                        <!-- Three at once: the ISP's gateway, a resolver, an HTTPS address (D375). -->
-                        <button id="checkInternetBtn" type="button" class="link-btn" data-i18n>Check the Internet…</button>
+                        <div class="net-toolbar-acts">
+                            <button id="addWatchBtn" type="button" class="link-btn" data-i18n>+ Address</button>
+                            <!-- Three at once: the ISP's gateway, a resolver, an HTTPS address (D375). -->
+                            <button id="checkInternetBtn" type="button" class="link-btn" data-i18n>Check the Internet…</button>
+                        </div>
                     </div>
                     <div id="watchList" class="net-list"></div>
                 </div>
@@ -1100,13 +1119,13 @@
                 <!-- Provider mode's report: what, where, the client's words and
                      how to reach them, which provider you are, what you look
                      after here, the visits, Record visit. js/providermode.js. -->
-                <div id="cfgPanel-visit" class="cfg-panel pm-panel hidden"></div>
+                <div id="cfgPanel-visit" role="tabpanel" aria-labelledby="visitTabBtn" class="cfg-panel pm-panel hidden"></div>
 
                 <!-- The problem reports, newest first: status, what, where (a
                      click shows it), the client's words, whom it went to, each
                      visit (who, when, how it went, notes, what changed), and
                      Send again / Mark fixed / Reopen. js/incidents.js. -->
-                <div id="cfgPanel-incidents" data-adv class="cfg-panel inc-panel hidden">
+                <div id="cfgPanel-incidents" role="tabpanel" aria-labelledby="incTabBtn" data-adv class="cfg-panel inc-panel hidden">
                     <p class="rail-note grp-intro" data-i18n>The problems reported on this network and the visits recorded for them.</p>
                     <p id="incidentsSummary" class="dlg-dim"></p>
                     <!-- Provider visits waiting for the owner (js/visits.js). -->
@@ -1120,17 +1139,17 @@
                      finding as known, with a reason, stored in the document:
                      it moves to Accepted and stops counting. Check names are
                      technical vocabulary; the sentences are translated. -->
-                <div id="cfgPanel-findings" data-adv class="cfg-panel hidden">
+                <div id="cfgPanel-findings" role="tabpanel" aria-labelledby="findTabBtn" data-adv class="cfg-panel hidden">
                     <!-- Pinned for the next visit (js/diagnostics.js): what the
                          technician should look at on site, first. -->
                     <section id="visitBox" class="rail-subsec visit-box hidden">
-                        <p id="visitSummary" class="rail-sub">To check on the next visit</p>
+                        <p id="visitSummary" class="rail-sub rail-sec flush">To check on the next visit</p>
                         <ul id="visitList" class="ca-list"></ul>
                     </section>
                     <p id="findingsEmpty" class="rail-empty hidden" data-i18n>No findings: every check passes on the map as drawn.</p>
                     <ul id="conflictMsgList" class="ca-list"></ul>
                     <details id="acceptedBox" class="rail-subsec accepted-box hidden">
-                        <summary id="acceptedSummary" class="rail-sub">Accepted</summary>
+                        <summary id="acceptedSummary" class="rail-sub fold-sum">Accepted</summary>
                         <p class="rail-note" data-i18n>Known and kept on purpose. They no longer count, and the report lists them with their reason.</p>
                         <ul id="acceptedList" class="ca-list"></ul>
                     </details>
@@ -3291,6 +3310,7 @@
     <script src="js/diagnostics.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/tabscope.js"></script>
+    <script src="js/paneltabs.js"></script>
     <script src="js/zonemap.js"></script>
     <script src="js/phone.js"></script>
     <script src="js/dialog.js"></script>

@@ -3127,6 +3127,7 @@ function toggleShortcutHelp(force) {
     else if (helpShown()) closeAbout();
 }
 
+const libKey = (e, d) => (e.shiftKey && e.code === 'Digit' + d) || (isReduced() && !e.shiftKey && e.key === d);
 const SHORTCUTS = [
     // simpleHidden entries drive UI that Simple mode hides — the key handler
     // skips them and the cheatsheet omits them while the mode is on.
@@ -3144,9 +3145,18 @@ const SHORTCUTS = [
       run: () => { if (state.selectedType === 'node' && state.selectedId && window.TopoTraceTarget) TopoTraceTarget.armFrom(state.selectedId); } },
     { keys: ['L'], label: 'Link from the selected node', test: (e) => e.key.toLowerCase() === 'l',
       run: () => { if (state.selectedType === 'node' && state.selectedId) { state.linkSourceId = state.selectedId; renderCanvasOnly(); } } },
-    { keys: ['1'], label: 'Nodes tab', simpleLabel: 'Devices tab', test: (e) => e.key === '1', run: () => { showLibraryTab('nodes'); if (!TopoRail.openPeek('library')) showLibraryOnce(); } },
-    { keys: ['2'], label: 'Templates tab', simpleLabel: 'Examples tab', test: (e) => e.key === '2', run: () => { showLibraryTab('templates'); if (!TopoRail.openPeek('library')) showLibraryOnce(); } },
-    { keys: ['3'], label: 'Blocks tab', simpleHidden: true, test: (e) => e.key === '3', run: () => { showLibraryTab('blocks'); if (!TopoRail.openPeek('library')) showLibraryOnce(); } },
+    // The side panel's tabs by their numbers (js/paneltabs.js, D472): the
+    // number on a tab is its key, in the full editor, while no field has the
+    // focus. A tab not shown keeps its number, and its key does nothing (no
+    // preventDefault). e.key, so the numpad's digits work too.
+    { keys: ['1–9'], label: 'Side panel tab by its number', simpleHidden: true,
+      test: (e) => !isReduced() && !e.shiftKey && /^[1-9]$/.test(e.key) && TopoTabs.available(TopoTabs.byKey(e.key)),
+      run: (e) => TopoTabs.go(TopoTabs.byKey(e.key)) },
+    // The library on Shift and the physical key (e.key is the shifted symbol,
+    // which depends on the layout); the reduced views keep plain 1 and 2.
+    { keys: ['Shift', '1'], simpleKeys: ['1'], label: 'Nodes tab', simpleLabel: 'Devices tab', test: (e) => libKey(e, '1'), run: () => { showLibraryTab('nodes'); if (!TopoRail.openPeek('library')) showLibraryOnce(); } },
+    { keys: ['Shift', '2'], simpleKeys: ['2'], label: 'Templates tab', simpleLabel: 'Examples tab', test: (e) => libKey(e, '2'), run: () => { showLibraryTab('templates'); if (!TopoRail.openPeek('library')) showLibraryOnce(); } },
+    { keys: ['Shift', '3'], label: 'Blocks tab', simpleHidden: true, test: (e) => libKey(e, '3'), run: () => { showLibraryTab('blocks'); if (!TopoRail.openPeek('library')) showLibraryOnce(); } },
     { keys: ['/'], label: 'Search the map and table', simpleHidden: true, test: (e) => e.key === '/',
       run: () => { const f = document.getElementById('queryInput'); f.focus(); f.select(); } },
     // Locate (js/locate.js): the selected device's Locate section (in the
@@ -3241,7 +3251,7 @@ window.addEventListener('keydown', (event) => {
     // the navbar's Esc already closed its About window: that Esc is spent
     if (event.key === 'Escape' && event.defaultPrevented) return;
     const activeTag = document.activeElement?.tagName || '';
-    const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
+    const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag) || !!document.activeElement?.isContentEditable;
 
     // A Topo overlay (the landing, a dialog, the shortcut list, Add devices)
     // covers the map, so no map key acts behind it: Esc closes the topmost one,
@@ -3277,7 +3287,7 @@ window.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return; // leave browser/OS combos alone
 
     const tag = document.activeElement?.tagName || '';
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || document.activeElement?.isContentEditable) {
         // Escape is the way out of a field; every other key belongs to the field.
         if (event.key === 'Escape') document.activeElement.blur();
         return;
@@ -3311,7 +3321,7 @@ function renderShortcutHelp() {
     const keys = SHORTCUTS.filter((sc) => !(isReduced() && sc.simpleHidden)).map((sc) => `
         <div class="shortcut-row sc-row">
             <span>${escapeHtml(t((isReduced() && sc.simpleLabel) || sc.label))}</span>
-            <span class="sc-keys">${sc.keys.map((k) => `<kbd>${escapeHtml(k)}</kbd>`).join('')}</span>
+            <span class="sc-keys">${((isReduced() && sc.simpleKeys) || sc.keys).map((k) => `<kbd>${escapeHtml(k)}</kbd>`).join('')}</span>
         </div>`).join('');
     // The full editor hides the "Something missing? Try another mode" button
     // (css/app.css), so the way down to a simpler view or the setup wizard
@@ -3346,6 +3356,7 @@ function showLibraryTab(name) {
     saveSettings();
     document.querySelectorAll('.lib-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
     document.querySelectorAll('.lib-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tabPanel-${name}`));
+    if (window.TopoTabs) TopoTabs.sync();   // the caps and the roving tabindex (js/paneltabs.js)
 }
 document.querySelectorAll('.lib-tab').forEach((t) => { t.onclick = () => showLibraryTab(t.dataset.tab); });
 
@@ -3354,7 +3365,10 @@ document.querySelectorAll('.lib-tab').forEach((t) => { t.onclick = () => showLib
 // coming up, which may have been left out of date while hidden. Every panel
 // follows the selection (D471): Diagnostics lists several selected devices,
 // and the whole-network ones narrow to what concerns it, with Show all
-// (js/tabscope.js); a pick on the map no longer changes the tab.
+// (js/tabscope.js); a pick, on the map, in the table, the rack view or a
+// list, never changes the tab (D472). Each tab has its number on the
+// keyboard, 1 to 9 (TopoTabs, js/paneltabs.js); the drawer's strip is one
+// row that scrolls sideways, so the tab shown is brought into it.
 function showConfigTab(name) {
     document.querySelectorAll('.cfg-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.cfgtab === name)));
     document.querySelectorAll('.cfg-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `cfgPanel-${name}`));
@@ -3374,6 +3388,9 @@ function showConfigTab(name) {
     updateRailWrap();
     const props = document.querySelector('.topo-rail .rail-props');
     if (props && !mqMatches(DRAWER_MQ)) props.scrollTop = 0;
+    const selectedBtn = document.querySelector(`.cfg-tab[data-cfgtab="${name}"]`);
+    if (selectedBtn && selectedBtn.scrollIntoView && mqMatches('(max-width: 900px)')) selectedBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (window.TopoTabs) TopoTabs.sync();
 }
 document.querySelectorAll('.cfg-tab').forEach((t) => { t.onclick = () => showConfigTab(t.dataset.cfgtab); });
 
@@ -3439,6 +3456,7 @@ function applyProfile() {
     // so coming back to Full with a device selected draws it again.
     if (typeof renderLocate === 'function') renderLocate(locateNode());
     if (typeof refreshHistoryPanel === 'function') refreshHistoryPanel();   // js/trail.js, the same way
+    if (window.TopoTabs) TopoTabs.sync();   // the caps: digits for the panel in Full, 1 and 2 for the library in reduced
 }
 
 // ---- Locale (js/i18n.js holds the dictionaries) ----
@@ -3519,6 +3537,7 @@ function applyLocale(lang) {
     renderProvidersPanel(true);  // and the Providers tab's
     renderTableView(true);       // so are the table's headers and counts
     renderBulkPanel(true);       // and the bulk panel's field rows
+    if (window.TopoTabs) TopoTabs.sync();   // the tabs' titles and the head line (js/paneltabs.js)
 }
 // ---- Mode picker ----
 // The one place modes are switched — there is deliberately no header toggle.
@@ -3725,6 +3744,7 @@ propertyBindings.forEach((binding) => {
         if (!node) return;
 
         node[binding.key] = event.target.value;
+        if (binding.key === 'name' && window.TopoTabs) TopoTabs.syncHead();   // the panel's head line names it
 
         saveTyping();         // the label follows each keystroke; the undo step waits for the field to be left
         renderTyped();

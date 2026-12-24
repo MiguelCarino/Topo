@@ -323,8 +323,8 @@ window.addEventListener('load', () => { setTimeout(async () => {
     setLocale('es'); applyLocale();
     open();
     showConfigTab('providers');
-    ok('es: the tab, the menu and Settings', el('providerTabBtn').textContent === 'Proveedores' && /Informes/.test(el('exportMenuBtn').textContent) && /Archivo/.test(el('fileMenuBtn').textContent) && /Ajustes/.test(el('settingsBtn').textContent)
-       && /Responsable de/.test(el('providerList').textContent), el('providerTabBtn').textContent);
+    ok('es: the tab, the menu and Settings', el('providerTabBtn').querySelector('.cfg-lbl').textContent === 'Proveedores' && /Informes/.test(el('exportMenuBtn').textContent) && /Archivo/.test(el('fileMenuBtn').textContent) && /Ajustes/.test(el('settingsBtn').textContent)
+       && /Responsable de/.test(el('providerList').textContent), el('providerTabBtn').querySelector('.cfg-lbl').textContent);
     setLocale('en'); applyLocale();
     showConfigTab('config');
   } catch (e) {

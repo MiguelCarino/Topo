@@ -72,7 +72,7 @@ function renderNetworksPanel(force) {
     box.classList.toggle('hidden', !undeclared.length);
     box.innerHTML = undeclared.length ? `
         <div class="prop-headrow">
-            <h3 class="rail-sub">${escapeHtml(t('In use, not declared'))}</h3>
+            <h3 class="rail-sub rail-sec flush">${escapeHtml(t('In use, not declared'))}</h3>
             ${undeclared.length > 1 && !sc ? `<button type="button" class="link-btn" data-act="declare-all" data-net="">${escapeHtml(t('Declare all'))}</button>` : ''}
         </div>
         <p class="rail-note">${escapeHtml(t('Declare one to give it a name, a gateway its devices inherit, and a zone.'))}</p>

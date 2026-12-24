@@ -29,6 +29,7 @@ window.addEventListener('load', () => { setTimeout(async () => {
   const N = (id, type, x, ip) => ({ id, type, name: id.toUpperCase(), x, y: 200, gw: '', dns: '', os: '', notes: '', nat: false,
     interfaces: [{ id: 'i1', name: 'eth0', ip }] });
   const key = (k, target) => (target || document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const shiftKey = (k, code, target) => (target || document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code, shiftKey: true, bubbles: true, cancelable: true }));
   try {
     ok('this run is wider than the phone breakpoint', !matchMedia('(max-width: 900px)').matches, String(innerWidth));
     const heldPin = libraryPinned();
@@ -73,17 +74,17 @@ window.addEventListener('load', () => { setTimeout(async () => {
     el('libPinBtn').click(); await tick();
     ok('and a second click lets it fold', folded() && !libraryPinned());
     document.body.focus();
-    key('2', document.body); await tick();
-    ok('2 shows the library on Templates', !folded() && state.settings.libraryTab === 'templates');
+    shiftKey('@', 'Digit2', document.body); await tick();
+    ok('Shift+2 shows the library on Templates', !folded() && state.settings.libraryTab === 'templates');
     select('b', 'node'); await tick();
     ok('until the selection changes', folded());
-    key('1', document.body); await tick();
-    ok('1 shows it on Nodes', !folded() && state.settings.libraryTab === 'nodes');
+    shiftKey('!', 'Digit1', document.body); await tick();
+    ok('Shift+1 shows it on Nodes', !folded() && state.settings.libraryTab === 'nodes');
     select(null, null); await tick();
 
     // ---- 4. Sticky tabs and scroll ----
     select('a', 'node'); await tick();
-    const props = document.querySelector('.rail-props'), tabs = document.querySelector('.rail-props > .cfg-tabs');
+    const props = document.querySelector('.rail-props'), tabs = document.querySelector('.rail-props > .cfg-bar');
     props.scrollTop = 400; await tick();
     const scrolled = props.scrollTop > 0;
     const gap = Math.abs(tabs.getBoundingClientRect().top - props.getBoundingClientRect().top);

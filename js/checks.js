@@ -703,7 +703,7 @@ function drawPageSection(node) {
     let html = `<p class="rail-note ck-note ck-rule">${escapeHtml(t(NOT_CHECKED_RULE))}</p><p class="rail-note ck-note ck-apponly">${escapeHtml(t(APP_RUNS_CHECKS))}</p>`;
     if (site && checks.length) html += `<p class="rail-note ck-note">${escapeHtml(t('As the site\'s monitors see it:'))}</p>`;
     checks.forEach((c) => { html += checkCardHtml(node, c, ro, site ? siteSeen(node, c, all) : null); });
-    if (!checks.length) html += `<p class="rail-none">${escapeHtml(t('No answer checks. Add one to ask this device "are you answering?" from a PC that monitors.'))}</p>`;
+    if (!checks.length) html += `<p class="rail-empty">${escapeHtml(t('No answer checks. Add one to ask this device "are you answering?" from a PC that monitors.'))}</p>`;
     if (!ro && checks.length < CHECKS_MAX) html += `<button type="button" class="btn ck-add" data-ck="add">${escapeHtml(t('＋ Add a check'))}</button>`;
     html += targetRowHtml(node, ro);
     if (checks.length && ownerOfSite()) html += quietHtml(node);
@@ -774,7 +774,7 @@ function drawSection(node) {
         html += `<p class="rail-note ck-note">${escapeHtml(t('This PC monitors another network: {name}.', { name: _ck.info.networkName || '' }))}</p>`;
     }
     checks.forEach((c) => { html += checkCardHtml(node, c, ro); });
-    if (!checks.length) html += `<p class="rail-none">${escapeHtml(t('No answer checks. Add one to ask this device "are you answering?" from a PC that monitors.'))}</p>`;
+    if (!checks.length) html += `<p class="rail-empty">${escapeHtml(t('No answer checks. Add one to ask this device "are you answering?" from a PC that monitors.'))}</p>`;
     if (!ro && checks.length < CHECKS_MAX) html += `<button type="button" class="btn ck-add" data-ck="add">${escapeHtml(t('＋ Add a check'))}</button>`;
     // Check now (D381): once, from this PC, kept nowhere.
     html += `<div class="ck-row ck-checknow"><button type="button" class="btn" data-ck="checknow">${escapeHtml(t('Check now'))}</button>`
